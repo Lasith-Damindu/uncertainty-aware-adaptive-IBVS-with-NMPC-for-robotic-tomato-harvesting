@@ -459,8 +459,5 @@ The stored 25,008-step checkpoint lowers performance under the current configura
 - **Institution:** Department of Electrical & Electronic Engineering, Faculty of Engineering, University of Peradeniya, Sri Lanka
 - **Project:** *Unified Multi-Modal Sensor-Based Control and Learning-Enhanced Frameworks for the Robust Manipulation of Deformable Materials / Goods*
 - **Research Assistant:** K. A. L. Damindu
-- **Principal Investigator:** Prof. B. G. L. T. Samaranayake
-- **Supervisors:** Dr. Tharindu Weerakoon, Dr. Nalin Harischandra, Dr. Achala Pallegedara, Dr. R. H. G. Ranil
-- **Contact:** lasithdamindu2001new@gmail.com
 
 The crop model is the **Bathiya F1** table tomato released by the Department of Agriculture / HORDI, Sri Lanka.
