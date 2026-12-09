@@ -10,9 +10,16 @@
 ![Platform](https://img.shields.io/badge/platform-x86__64%20%7C%20Jetson%20AGX%20Xavier-76B900?logo=nvidia)
 ![Status](https://img.shields.io/badge/results-simulation-yellow)
 
-<img src="docs/images/camera_view.png" width="560" alt="Eye-in-hand camera view of a tomato truss in the Gazebo greenhouse"/>
-
-<sub>Eye-in-hand camera view while the arm approaches a Bathiya tomato truss in the simulated greenhouse.</sub>
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/gazebo_arm_and_plant.png" height="300" alt="Five-joint arm beside a Bathiya tomato plant in Gazebo"/></td>
+    <td align="center"><img src="docs/images/gazebo_approach.png" height="300" alt="The gripper approaching a tomato truss in Gazebo"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The five-joint arm and a Bathiya plant in Gazebo Fortress</sub></td>
+    <td align="center"><sub>Visual servoing brings the gripper to a fruit on the truss</sub></td>
+  </tr>
+</table>
 
 </div>
 
@@ -41,6 +48,19 @@ This repository holds the code of a research project at the **Department of Elec
 - a **biomechanical plant model of the local Bathiya F1 cultivar**. A fruit weighs about 85 g with a radius of 27.35 mm, and its pedicel breaks under a combined bending, tension and torsion limit.
 
 Robot, camera, plant and greenhouse are modelled in **ROS 2 Humble** and **Gazebo Fortress** (DART physics, 2 ms step). The full harvesting cycle runs on these models: search, visual servoing, grasp, detachment, carrying and placing.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/arm_model_rviz.png" alt="Arm URDF with its joint and camera frames in RViz"/></td>
+    <td align="center" width="22%"><img src="docs/images/bathiya_plant_side.png" alt="Bathiya plant model, side view"/></td>
+    <td align="center" width="45%"><img src="docs/images/bathiya_plant_oblique.png" alt="Bathiya plant model with fruit trusses, oblique view"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Arm model with its joint, camera and gripper frames</sub></td>
+    <td align="center"><sub>Bathiya plant model, side view</sub></td>
+    <td align="center"><sub>Fruit trusses on compliant, breakable pedicels</sub></td>
+  </tr>
+</table>
 
 The work answers four questions in simulation:
 
@@ -92,6 +112,19 @@ flowchart LR
     GRIP -- "force, slip" --> GF
     GF -- "finger effort" --> GRIP
 ```
+
+### What the robot sees
+
+<table>
+  <tr>
+    <td align="center" width="58%"><img src="docs/images/detector_overlay_truss.png" alt="Detector debug overlay on a tomato truss"/></td>
+    <td align="center" width="42%"><img src="docs/images/detector_overlay_close.png" alt="Detector debug overlay at close range, fruit between the gripper fingers"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Detector overlay on the eye-in-hand image. Each candidate shows its solidity and circularity, range Z, apparent radius r against the expected radius, the estimated fruit radius R and the track vote (ACCEPT 5/5).</sub></td>
+    <td align="center"><sub>The same view at close range, with the target between the gripper fingers.</sub></td>
+  </tr>
+</table>
 
 ### Harvest cycle (`grasp_sequencer_node`)
 
@@ -256,6 +289,17 @@ ros2 launch potato_arm_bringup pick_place.launch.py
 ```
 
 Gazebo and RViz open with the plant, arm, detector, servo, grasp, detachment and placing. The pipeline starts once the controllers are active, then waits 8 s of simulated time for the plant to settle.
+
+<table>
+  <tr>
+    <td align="center" width="60%"><img src="docs/images/rviz_approach_markers.png" alt="RViz view of the arm reaching toward fruit markers"/></td>
+    <td align="center" width="40%"><img src="docs/images/rviz_gripper_targets.png" alt="RViz view of the gripper above target fruit markers"/></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>RViz during an approach: the arm, the Gemini 305 camera frames and the fruit and target markers</sub></td>
+    <td align="center"><sub>The gripper jaws (magenta) above the fruit markers, labelled with their radii</sub></td>
+  </tr>
+</table>
 
 ### 6.4 Run the final configuration
 
@@ -459,5 +503,8 @@ The stored 25,008-step checkpoint lowers performance under the current configura
 - **Institution:** Department of Electrical & Electronic Engineering, Faculty of Engineering, University of Peradeniya, Sri Lanka
 - **Project:** *Unified Multi-Modal Sensor-Based Control and Learning-Enhanced Frameworks for the Robust Manipulation of Deformable Materials / Goods*
 - **Research Assistant:** K. A. L. Damindu
+- **Principal Investigator:** Prof. B. G. L. T. Samaranayake
+- **Supervisors:** Dr. Tharindu Weerakoon, Dr. Nalin Harischandra, Dr. Achala Pallegedara, Dr. R. H. G. Ranil
+- **Contact:** lasithdamindu2001new@gmail.com
 
 The crop model is the **Bathiya F1** table tomato released by the Department of Agriculture / HORDI, Sri Lanka.
