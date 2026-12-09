@@ -1,0 +1,43 @@
+# =============================================================================
+# plate_controllers.yaml -- ros2_control configuration for the mobile plate
+#
+# This controller group is SEPARATE from the arm controllers. The arm uses
+# arm_velocity_controller (5 joints) and gripper_controller (2 joints).
+# The plate gets its own velocity controller for the 3 DOF.
+#
+# Loaded by the in-simulation controller_manager via the xacro arg
+# `plate_controllers_yaml` in potato_arm_gazebo.xacro.
+# =============================================================================
+
+controller_manager:
+  ros__parameters:
+    update_rate: 500  # Hz (must match physics step, same as arm)
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    plate_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+plate_velocity_controller:
+  ros__parameters:
+    joints:
+      - plate_x
+      - plate_y
+      - plate_yaw
+
+# ---------------------------------------------------------------------------
+# ACTUATION MODEL: kinematic_velocity (same as arm)
+# ---------------------------------------------------------------------------
+# ign_ros2_control's IgnitionSystem writes velocity commands directly to the
+# joint's velocity command in the physics engine. The joint tracks the
+# commanded rate instantly and the URDF's <limit effort> is NOT enforced.
+# This is the same kinematic_velocity model as the arm -- documented in
+# ua_ibvs_sim/config/controllers.yaml.
+#
+# To close this gap, per-joint PID parameters would need to be added to the
+# <command_interface name="velocity"> blocks in mobile_plate.xacro, and the
+# sweep re-run. Until then, every result must carry
+#     actuation_model: kinematic_velocity
+# and no constraint-satisfaction claim may be made against it.
+# ---------------------------------------------------------------------------

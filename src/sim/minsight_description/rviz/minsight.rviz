@@ -1,0 +1,58 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /RobotModel1
+        - /TF1
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Class: rviz_default_plugins/Grid
+      Name: Grid
+      Cell Size: 0.01
+      Plane Cell Count: 20
+      Color: 160; 160; 164
+      Enabled: true
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Description Topic:
+        Value: /robot_description
+      Enabled: true
+      Visual Enabled: true
+      Collision Enabled: false
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Marker Scale: 0.05
+      Show Axes: true
+      Show Names: true
+    - Class: rviz_default_plugins/Image
+      Name: Minsight camera
+      Topic:
+        Value: /minsight/image_raw
+      Enabled: true
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Force map
+      Topic:
+        Value: /minsight/force_map_markers
+      Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: world
+    Frame Rate: 30
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.28
+      Focal Point: {X: 0, Y: 0, Z: 0.07}
+      Pitch: 0.35
+      Yaw: 0.9
+      Name: Current View
+Window Geometry:
+  Height: 900
+  Width: 1400
+  Displays: {collapsed: false}

@@ -1,0 +1,23 @@
+# Injected errors (readiness T4.3). Every one is OFF unless pick_place enables
+# it; each draw comes from the episode seed. Magnitudes are the master plan's
+# ranges for the robustness conditions, not measurements.
+
+hand_eye:
+  # calibration error of the camera mount, drawn per axis, uniform in +-range
+  xyz_m: 0.003                 # +-3 mm
+  rpy_rad: 0.0349066           # +-2 deg
+
+image:
+  # per-frame delivery delay, uniform in [latency_min_s, latency_max_s] (the
+  # spread is the jitter); frames keep their acquisition stamps
+  latency_min_s: 0.0
+  latency_max_s: 0.150         # +0-150 ms
+  drop_prob: 0.05              # per frame, colour and depth together
+
+actuator:
+  # first-order lag on every joint's velocity command, and backlash: after a
+  # direction reversal the joint does not move until the command has asked for
+  # `backlash_rad` of motion. Drawn per joint, uniform in the ranges.
+  lag_tau_s: [0.02, 0.08]      # source: TODO-CITE (servo bandwidth class)
+  backlash_rad: [0.0, 0.005]   # source: TODO-CITE (hobby-servo gearing class)
+  rate_hz: 100.0

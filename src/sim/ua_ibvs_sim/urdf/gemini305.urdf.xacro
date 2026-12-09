@@ -1,0 +1,145 @@
+<?xml version="1.0"?>
+<!--
+  Orbbec Gemini 305, simulated. Geometry and frames come from
+  potato_arm_description/urdf/gemini305.xacro; this file adds the Fortress
+  sensors. All numbers from potato_arm_description/config/gemini305.yaml.
+  See DESIGN_DECISIONS D-55.
+
+  THE REAL DEVICE, AND THEREFORE THE SIMULATED TOPOLOGY. The 305 is PASSIVE
+  stereo: two global-shutter COLOUR imagers 18 mm apart, no IR projector, no
+  separate RGB module. Its colour stream IS the left imager and its depth is
+  registered to that imager. So:
+
+    <prefix>        rgbd_camera at the LEFT eye. Colour and the renderer's
+                    ground-truth depth from ONE render with ONE stamp.
+    <prefix>_right  camera at the RIGHT eye, ONLY when stereo is true. Its
+                    colour image and the left one feed stereo_image_proc,
+                    whose SGBM disparity is the GENUINE stereo depth.
+
+  Because the real device has no projector, a simulated pair without one is
+  not missing anything the hardware has: matching gaps on untextured surfaces
+  are real device behaviour and are MEASURED (stereo_depth_audit), not filled.
+
+  gz topics (config/gz_bridge.yaml, config/gz_bridge_stereo.yaml):
+    /<prefix>/image              -> /gemini305/color/image_raw      rgb8
+    /<prefix>/camera_info        -> /gemini305/color/camera_info
+                                 -> /gemini305/depth_gt/camera_info
+    /<prefix>/depth_image        -> /gemini305/depth_gt/image_raw   32FC1 m
+    /<prefix>/right/image        -> /gemini305/right/image_raw      rgb8   (stereo)
+    /<prefix>/right/camera_info  -> /gemini305/right/camera_info           (stereo)
+
+  Gazebo cameras look down their link's +x, which is the housing link's
+  viewing axis, so the sensor poses are pure translations to the two eyes.
+
+  RENDER COST. The rgbd_camera is one render. The right imager is a second
+  full render at the same resolution and rate; that is the cost D-55 measures
+  before stereo can become the default.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find potato_arm_description)/urdf/gemini305.xacro"/>
+
+  <!-- The sensors, attached to an EXISTING housing link. -->
+  <!-- err_xyz / err_rpy (readiness T4.3, default zero): a HAND-EYE CALIBRATION
+       ERROR. Both rendered eyes are offset by err_xyz (m) and turned by err_rpy
+       (rad) about their own origins, while the URDF frames, TF and every
+       controller keep the nominal mount, so the image comes from where the
+       camera really is and the model believes it is elsewhere. Turning each eye
+       about its own origin rather than the housing's ignores the baseline's
+       swing, at most baseline/2 x angle = 9 mm x 2 deg = 0.3 mm. -->
+  <xacro:macro name="gemini305_sensors"
+               params="prefix reference left_frame right_frame stereo
+                       width height update_rate err_xyz:='0 0 0' err_rpy:='0 0 0'">
+    <xacro:property name="_ex" value="${[float(v) for v in err_xyz.split()]}"/>
+    <xacro:property name="_er" value="${[float(v) for v in err_rpy.split()]}"/>
+    <xacro:property name="_hfov" value="${radians(G305['color']['hfov_deg'])}"/>
+    <xacro:property name="_near"
+                    value="${G305['sim']['near_clip_fraction_of_min_range'] * G305['range']['operating_min_m']}"/>
+    <xacro:property name="_far" value="${G305['sim']['far_clip_m']}"/>
+    <xacro:property name="_noise" value="${G305['sim']['color_noise_stddev']}"/>
+
+    <gazebo reference="${reference}">
+      <sensor type="rgbd_camera" name="${prefix}">
+        <always_on>true</always_on>
+        <update_rate>${update_rate}</update_rate>
+        <visualize>false</visualize>
+        <pose>${_ex[0]} ${G305_BASELINE/2 + _ex[1]} ${G305_LENS_Z + _ex[2]} ${_er[0]} ${_er[1]} ${_er[2]}</pose>
+        <camera name="${prefix}_left">
+          <horizontal_fov>${_hfov}</horizontal_fov>
+          <image>
+            <width>${width}</width>
+            <height>${height}</height>
+            <format>R8G8B8</format>
+          </image>
+          <!-- Near plane BELOW the 305's operating floor, so the sensor model
+               (the SGBM disparity range, or depth_perturb's range gate) and
+               not the renderer decides the closest measurable range. -->
+          <clip>
+            <near>${_near}</near>
+            <far>${_far}</far>
+          </clip>
+          <noise>
+            <type>gaussian</type>
+            <mean>0.0</mean>
+            <stddev>${_noise}</stddev>
+          </noise>
+        </camera>
+        <topic>${prefix}</topic>
+        <ignition_frame_id>${left_frame}</ignition_frame_id>
+      </sensor>
+    </gazebo>
+
+    <xacro:if value="${stereo}">
+      <gazebo reference="${reference}">
+        <sensor type="camera" name="${prefix}_right">
+          <always_on>true</always_on>
+          <update_rate>${update_rate}</update_rate>
+          <visualize>false</visualize>
+          <pose>${_ex[0]} ${-G305_BASELINE/2 + _ex[1]} ${G305_LENS_Z + _ex[2]} ${_er[0]} ${_er[1]} ${_er[2]}</pose>
+          <camera name="${prefix}_right">
+            <horizontal_fov>${_hfov}</horizontal_fov>
+            <image>
+              <width>${width}</width>
+              <height>${height}</height>
+              <format>R8G8B8</format>
+            </image>
+            <clip>
+              <near>${_near}</near>
+              <far>${_far}</far>
+            </clip>
+            <noise>
+              <type>gaussian</type>
+              <mean>0.0</mean>
+              <stddev>${_noise}</stddev>
+            </noise>
+          </camera>
+          <!-- A camera sensor publishes camera_info beside its image topic:
+               /<prefix>/right/camera_info. -->
+          <topic>${prefix}/right/image</topic>
+          <ignition_frame_id>${right_frame}</ignition_frame_id>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+
+  <!-- The whole camera (housing, mount joint, frames, sensors), for a robot
+       that does not already carry one: the generic 6R stand-in. -->
+  <xacro:macro name="gemini305_camera"
+               params="prefix parent xyz rpy stereo width height update_rate">
+    <xacro:gemini305_housing link="${prefix}_link" material="${prefix}_body"/>
+    <material name="${prefix}_body"><color rgba="0.12 0.12 0.14 1.0"/></material>
+    <joint name="${prefix}_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${prefix}_link"/>
+      <origin xyz="${xyz}" rpy="${rpy}"/>
+    </joint>
+    <xacro:gemini305_optical_frames housing="${prefix}_link"
+                                    left="${prefix}_left_camera_optical_frame"
+                                    right="${prefix}_right_camera_optical_frame"/>
+    <xacro:gemini305_sensors prefix="${prefix}" reference="${prefix}_link"
+                             left_frame="${prefix}_left_camera_optical_frame"
+                             right_frame="${prefix}_right_camera_optical_frame"
+                             stereo="${stereo}" width="${width}" height="${height}"
+                             update_rate="${update_rate}"/>
+  </xacro:macro>
+</robot>

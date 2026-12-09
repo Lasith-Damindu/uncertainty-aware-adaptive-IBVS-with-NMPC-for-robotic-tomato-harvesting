@@ -1,0 +1,58 @@
+/**:
+  ros__parameters:
+    # Conservative engineering starting values, not hardware-validated tuning.
+    active_search_enabled: true
+    no_target_frames: 6
+    local_search_enabled: true
+    local_search_step_x_m: 0.0
+    local_search_step_y_m: 0.015
+    local_search_step_z_m: 0.010
+    local_search_pitch_rad: 0.0
+    max_local_search_poses: 9
+    global_search_enabled: true
+    global_search_step_y_m: 0.030
+    global_search_step_z_m: 0.020
+    max_global_search_poses: 9
+    search_motion_velocity_scale: 0.2
+    search_motion_acceleration_scale: 0.2
+    search_joint_velocity_rad_s: 0.4
+    search_joint_acceleration_rad_s2: 0.8
+    search_cartesian_velocity_mps: 0.015
+    search_settle_time_s: 0.4
+    search_settle_velocity_rad_s: 0.015
+    search_observation_frames: 3
+    search_observation_timeout_s: 4.0
+    search_data_max_age_s: 0.6
+    search_tf_max_skew_s: 0.10
+    search_depth_max_skew_s: 0.10
+    search_joint_max_age_s: 0.25
+    search_controller_max_age_s: 2.0
+    search_motion_timeout_s: 20.0
+    search_arrive_tol_rad: 0.005
+    search_tracking_error_rad: 0.08
+    search_collision_resolution_rad: 0.005
+    search_workspace_min_m: [-0.40, -0.40, -0.15]
+    search_workspace_max_m: [0.40, 0.40, 0.40]
+    search_max_condition: 250.0
+    max_search_cartesian_step_m: 0.075
+    min_camera_target_distance_m: 0.18
+    min_gripper_plant_distance_m: 0.015
+    search_collision_margin_m: 0.003
+    search_scene_sdf: ""
+    search_scene_mesh_root: ""
+    target_loss_frames: 5
+    target_loss_timeout_s: 0.8
+    max_reacquire_attempts: 5
+    reacquire_step_scale: 0.4
+    reacquire_retreat_m: 0.010
+    max_search_time_s: 60.0
+    final_verify_frames: 3
+    final_verify_timeout_s: 4.0
+    final_verify_position_tolerance_m: 0.025
+    completed_target_exclusion_m: 0.025
+    search_require_home_ready: true
+    search_require_fruit_field_ready: false  # enabled by pick_place for scene:=bio
+    # With a fruit field: also wait for abscission_node_enhanced's latched
+    # breaking_enabled (plant static, pedicels armed). false = old start.
+    search_require_breaking_enabled: true
+    search_startup_timeout_s: 90.0

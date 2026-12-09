@@ -1,0 +1,61 @@
+# ---- colcon / ament build outputs --------------------------------------
+build/
+install/
+log/
+/build_ros2/
+/build-humble/
+/install-humble/
+/log-humble/
+/devel/
+
+# ---- upstream repos (import them with dependencies.repos, do not commit) --
+src/ros_gz/
+src/gz_ros2_control/
+src/ros2_control/
+src/ros2_controllers/
+src/control_msgs/
+src/realtime_tools/
+src/ros2_control_cmake/
+src/backward_ros/
+generate_parameter_library/
+kinematics_interface/
+*.tar.gz
+
+# ---- Python -------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# ---- editor / agent / OS ------------------------------------------------
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- scratch, backups, run output ----------------------------------------
+*.bak
+*.bak-*
+*.orig
+/.run/
+.regen_bio/
+.rtf/
+.phase0/
+.phase3/
+*.bag
+*.db3
+*.mcap
+
+# Experiment output and collected data are not part of the repository
+results/
+potato_arm_runs/
+*.csv
+!src/**/config/*.csv
+
+# Reports are not part of the repository
+*.docx
+*.pdf

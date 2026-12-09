@@ -1,0 +1,97 @@
+<?xml version="1.0"?>
+<!--
+  The REAL arm for the ua_ibvs_sim benchmark: potato_arm_sim's model, unchanged.
+
+  ONE MODEL, ONE DEFINITION. This file declares no geometry, no transmissions,
+  no ros_control plugin and no camera. It includes
+  potato_arm_sim/urdf/potato_arm_sim.urdf.xacro - the same file
+  sim.launch, plantation_sim.launch and pick_place.launch load - and adds only
+  the two FRAME ALIASES the benchmark's own scripts address the robot by.
+
+  An earlier version of this file reimplemented the Gazebo layer: its own
+  velocity transmissions, its own ros_control plugin, its own materials and
+  contact tuning, and a second camera sensor. That was a fork of arm_gazebo.xacro
+  that would drift from it silently - the two would agree on the day they were
+  written and disagree forever after, with nothing to detect it. The interface
+  difference that forced the fork is now an argument on the real model
+  (arm_hw_interface), so the fork is gone.
+
+  WHAT THE INCLUDED MODEL ALREADY PROVIDES, so nothing here repeats it:
+    * geometry and meshes         potato_arm_description, the single source
+    * a link named `world`        welded to base_mount at base_*_world
+    * transmissions               PositionJointInterface by default,
+                                  VelocityJointInterface via arm_hw_interface
+    * gazebo_ros_control          robotNamespace /
+    * the simulated Gemini 305    on camera_link, publishing /gemini305/color/*,
+                                  /gemini305/depth_gt/* and, with stereo:=true,
+                                  /gemini305/right/*, stamped with
+                                  camera_left/right_optical_frame (D-55)
+    * materials, contact, grip pads
+
+  ARGS THE LAUNCH FILE MUST SUPPLY ON THE XACRO COMMAND LINE. xacro args are
+  global and <xacro:include> cannot pass them, so bringup.launch sets:
+      arm_hw_interface:=VelocityJointInterface   IBVS/NMPC emit velocities
+      use_mimic:=false      gazebo_ros_control has no mimic-joint support
+      use_table:=false      the benchmark world brings its own ground
+      base_z_world:=0.0     see below
+      cam_*                 forwarded from this package's camera_* args
+
+  BASE HEIGHT IS NOT THE DEFAULT AND MUST NOT BE. potato_arm_sim mounts the
+  arm on a 1.00 m pedestal because its glasshouse scene hangs fruit on a
+  high-wire truss at 0.94-1.06 m. This benchmark's tomato_plant model puts its
+  fruit at z = 0.380 on the ground plane, so at the pedestal height nothing is
+  reachable at all. bringup.launch passes base_z_world:=0.0, and
+  sim_params.yaml's potato_arm target block is measured against THAT mounting:
+  arm_kin.ik_best_pitch() solves for x in [0.14, 0.26] and returns None from
+  x = 0.28 outward, which is why the nominal target sits at x = 0.20.
+
+  ====================================================================
+  THIS ARM IS 5-DOF. THE SPEC ASSUMES 6. See DESIGN_DECISIONS D-16.
+  ====================================================================
+  base_z, base_y, shoulder_y, elbow_y, wrist_rot, plus a 1-DOF parallel
+  gripper. All five move the camera (camera_mount's parent has been
+  wrist_rot_link since 2026-08-15), so W(q) of MATH_SPEC Eq. (11) is 2N x 5
+  here, not 2N x 6, and u is in R^5. Every equation still holds with n=5
+  substituted: Eq. (15) still selects the LEFT inverse for 2N >= 5, and
+  rank(L_s W) <= 5 rather than 6, which STRENGTHENS the Part 3.2 caveat about
+  local minima rather than weakening it. Nothing in the math is 6-specific;
+  only the literals are, and they live in config.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:include filename="$(find ua_ibvs_sim)/urdf/potato_arm_sim.urdf.xacro"/>
+
+  <!-- tool0 — the spec's F_e. jaw_center_link is the point arm_kin calls
+       jaw_position(), the one that must land on the fruit, so it is the
+       correct end effector for a servo whose task is a grasp rather than the
+       wrist flange. cV_e of Eq. (10) is taken between THIS frame and the
+       optical frame, so getting it wrong shows up as a constant twist offset —
+       which is exactly what test T2 is there to catch, and it does check this
+       chain by name. -->
+  <link name="tool0"/>
+  <joint name="tool0_fixed" type="fixed">
+    <parent link="jaw_center_link"/>
+    <child  link="tool0"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Optical-frame alias, so check_sim.py and disturbance_manager.py address
+       one name across both arm variants instead of carrying a branch. Zero
+       offset: it IS potato_arm_description's left optical frame, under the
+       name the benchmark already uses. The renderer keeps stamping its images
+       camera_left_optical_frame, so camera_info_node.py is given that name and
+       not this one — the stamp has to agree with the images, not the alias. -->
+  <link name="gemini305_left_camera_optical_frame"/>
+  <joint name="gemini305_left_camera_optical_alias" type="fixed">
+    <parent link="camera_left_optical_frame"/>
+    <child  link="gemini305_left_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+  <link name="gemini305_right_camera_optical_frame"/>
+  <joint name="gemini305_right_camera_optical_alias" type="fixed">
+    <parent link="camera_right_optical_frame"/>
+    <child  link="gemini305_right_camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+</robot>

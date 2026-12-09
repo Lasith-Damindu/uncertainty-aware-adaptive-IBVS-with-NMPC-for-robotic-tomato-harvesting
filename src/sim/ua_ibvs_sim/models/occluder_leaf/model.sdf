@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+
+  <model name="occluder_leaf">
+
+    <!--
+      Movable artificial leaf for visual-occlusion experiments.
+
+      Gazebo Fortress:
+      - Do NOT use /gazebo/set_model_state.
+      - Do NOT make the model static.
+      - Gravity is disabled so the leaf remains suspended.
+      - The pose is controlled externally through Gazebo Transport.
+    -->
+
+    <link name="leaf">
+
+      <gravity>false</gravity>
+
+      <inertial>
+        <mass>0.010</mass>
+
+        <inertia>
+          <ixx>7.0e-06</ixx>
+          <ixy>0.0</ixy>
+          <ixz>0.0</ixz>
+
+          <iyy>1.2e-05</iyy>
+          <iyz>0.0</iyz>
+
+          <izz>1.9e-05</izz>
+        </inertia>
+      </inertial>
+
+      <!-- Visible leaf -->
+      <visual name="leaf_visual">
+
+        <geometry>
+          <box>
+            <size>0.130 0.095 0.004</size>
+          </box>
+        </geometry>
+
+        <material>
+          <ambient>0.06 0.22 0.05 1</ambient>
+          <diffuse>0.13 0.45 0.10 1</diffuse>
+          <specular>0.02 0.02 0.02 1</specular>
+        </material>
+
+      </visual>
+
+      <!-- Collision is retained so it can physically occlude/interact -->
+      <collision name="leaf_collision">
+
+        <geometry>
+          <box>
+            <size>0.130 0.095 0.004</size>
+          </box>
+        </geometry>
+
+      </collision>
+
+    </link>
+
+  </model>
+
+</sdf>

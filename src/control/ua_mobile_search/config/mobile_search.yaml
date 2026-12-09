@@ -1,0 +1,110 @@
+# =============================================================================
+# mobile_search.yaml -- Mobile search behavior configuration
+# =============================================================================
+#
+# Search behavior for the mobile manipulator:
+# 1. Move plate to next search pose along row
+# 2. Run camera + detector from current plate pose
+# 3. If no fruit detected or none reachable, move to next pose
+# 4. Repeat until row covered or all fruit found
+#
+# All tunable parameters live here, not in code.
+#
+# =============================================================================
+
+mobile_search:
+  # --- Plate search trajectory ------------------------------------------------
+  # Plate moves along X (along row) with Y offsets for multiple passes
+  plate_trajectory:
+    # Row direction is +X in world frame
+    row_direction: [1.0, 0.0, 0.0]  # world X
+    # Start position (world frame)
+    start_x: -1.4
+    start_y: -0.8
+    start_yaw: 0.0
+    # Step size along row
+    step_x: 0.5
+    # Y offsets for multiple passes (covers canopy width)
+    pass_y_offsets: [-0.8, -0.4, 0.0, 0.4, 0.8]
+    # End of row
+    end_x: 1.4
+
+  # --- Reachability filtering -------------------------------------------------
+  reachability:
+    # Use inverse reachability map to filter candidates
+    use_inverse_map: true
+    inverse_map_path: "/tmp/reachability_inverse.npz"
+    # Minimum manipulability for a fruit to be considered reachable
+    min_sigma: 0.02
+    # If no inverse map, fall back to simple distance check
+    fallback_max_distance: 0.4
+
+  # --- Fruit tracking / association ------------------------------------------
+  tracking:
+    # Association gate parameters (match Kalman-style from visual_servo_control)
+    k_v: 2.0          # commanded motion term
+    k_r: 1.0          # fruit width term
+    d0: 15.0          # floor (px)
+    # Kalman filter parameters
+    kf_meas_px: 3.0
+    kf_meas_r_px: 2.0
+    kf_accel_px_s2: 400.0
+    # Miss tolerance (coast frames)
+    miss_tolerance: 3
+    # Minimum time between re-detections to consider same fruit
+    min_reacquire_time_s: 2.0
+
+  # --- Search termination -----------------------------------------------------
+  termination:
+    # Max search cycles before giving up
+    max_search_cycles: 50
+    # If no new fruit detected for N cycles, stop
+    no_new_fruit_threshold: 5
+    # Minimum fruit to consider search successful
+    min_fruit_for_success: 1
+
+  # --- Recovery behavior ------------------------------------------------------
+  recovery:
+    # Max retries per pose
+    max_retries_per_pose: 2
+    # Retry offset (m)
+    retry_offset: 0.1
+    # If lidar blocked, back off
+    lidar_blocked_distance: 0.3
+    # If plate joint limit reached, reverse direction
+    joint_limit_retry: true
+
+  # --- Plate motion parameters ------------------------------------------------
+  plate_motion:
+    # Max velocity for plate joints
+    max_vel_x: 0.3
+    max_vel_y: 0.3
+    max_vel_yaw: 0.5
+    # Acceleration
+    max_accel_x: 0.2
+    max_accel_y: 0.2
+    max_accel_yaw: 0.3
+    # Position tolerance for arrival
+    arrival_tol: 0.02
+    # Settle time after move
+    settle_time_s: 1.0
+
+  # --- Lidar collision avoidance ----------------------------------------------
+  lidar:
+    enabled: true
+    topic: "/plate/lidar/scan"
+    # Safety distance from obstacles
+    safety_distance: 0.4
+    # Angle range to check (front cone)
+    check_angle_deg: 90
+    # Min points to consider obstacle
+    min_obstacle_points: 10
+
+  # --- Random seed for reproducibility ----------------------------------------
+  seed: 42
+
+  # --- Output -----------------------------------------------------------------
+  output:
+    publish_markers: true
+    marker_topic: "/mobile_search/markers"
+    log_level: "INFO"

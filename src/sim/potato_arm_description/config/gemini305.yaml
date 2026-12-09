@@ -1,0 +1,105 @@
+# =============================================================================
+#  gemini305.yaml -- the Orbbec Gemini 305, described ONCE.
+#
+#  Every consumer DERIVES from this file instead of restating a number:
+#    potato_arm.urdf.xacro          housing box, mass, stereo eye positions
+#    ua_ibvs_sim/urdf/gemini305.urdf.xacro   renderer resolution, FOV, clip
+#    ua_ibvs_sim/gemini305.py       intrinsics, disparity range, noise model,
+#                                   read by bringup/pick_place/check launches
+#    visual_servo_core/vs_common.py housing collision box, eye offset
+#
+#  WHAT THE REAL DEVICE IS (this decides the simulated stream topology):
+#    PASSIVE stereo. Two GLOBAL-SHUTTER COLOUR imagers 18 mm apart and no IR
+#    projector, depth computed on the device's MX6800 ASIC. There is NO
+#    separate RGB module and NO IR pair: the colour stream IS the left stereo
+#    imager, and depth is registered to it. The device offers two presets,
+#    "Depth + Color" and "Dual-Color" (left + right colour).
+#
+#  PROVENANCE. Every spec value below is from Orbbec's own published product
+#  pages, retrieved 2026-09-15:
+#    https://www.orbbec.com/products/stereo-vision-camera/gemini-305/
+#    https://store.orbbec.com/products/gemini-305
+#  The datasheet in the vendor CAD bundle ("Gemini 305 CAD_V1.1") has NOT been
+#  read yet - it was not reachable from the build container. Cross-check this
+#  block against it; `source: PENDING-CAD` marks what only the CAD can settle.
+#
+#  Values under `sim:` are CHOICES for this Jetson's render budget, not specs.
+# =============================================================================
+
+gemini305:
+
+  depth_technology: passive_stereo      # source: orbbec.com "Stereo Vision"; no projector
+  stereo_imagers: color_global_shutter  # source: orbbec.com "Stereo Color: Global Shutter"
+  presets: [depth_color, dual_color]    # source: orbbec.com "Depth + Color" / "Dual-Color"
+
+  baseline_m: 0.018                     # source: orbbec.com "Baseline 18mm"
+
+  range:
+    operating_min_m: 0.04               # source: orbbec.com "Operating Range 4 - 100cm"
+    operating_max_m: 1.00               # source: orbbec.com
+    ideal_min_m: 0.07                   # source: orbbec.com "Ideal Range 7 - 50cm"
+    ideal_max_m: 0.50                   # source: orbbec.com
+
+  color:
+    native_width: 1280                  # source: orbbec.com "Up to 1280 x 800 @ 60fps"
+    native_height: 800
+    native_fps: 60
+    hfov_deg: 94.0                      # source: orbbec.com "H 94 x V 68 +/-3"
+    vfov_deg: 68.0                      # source: orbbec.com. NOT fed to the renderer:
+                                        # Gazebo derives it from hfov and the 16:10
+                                        # aspect, which gives 67.7 deg - inside +/-3.
+
+  depth:
+    native_width: 1280                  # source: orbbec.com "Up to 1280 x 800 @ 30fps"
+    native_height: 800
+    native_fps: 30
+    hfov_deg: 88.0                      # source: orbbec.com "H 88 x V 65 +/-3 (1280x800 @ 20cm)"
+    vfov_deg: 65.0                      # source: orbbec.com. Narrower than colour
+                                        # because matching loses the image edges; the
+                                        # simulated matcher loses them too, and the
+                                        # effective depth FOV is MEASURED, not set.
+
+  precision:
+    # "Spatial precision <=1% (1280 x 800 @ 50cm & 90% x 90% ROI)". An upper
+    # bound. ua_ibvs_sim/gemini305.py turns it into the disparity noise and the
+    # quadratic depth-noise coefficient; nothing restates the result.
+    rel_error: 0.01                     # source: orbbec.com
+    at_range_m: 0.50                    # source: orbbec.com
+    at_width_px: 1280                   # source: orbbec.com
+
+  housing:
+    # Axes of camera_link: x = optical depth, y = width (the stereo axis),
+    # z = height. camera_link's origin is the CENTRE OF THE FRONT FACE.
+    width_m: 0.042                      # source: orbbec.com "42mm x 42mm x 23mm"
+    height_m: 0.042                     # source: orbbec.com
+    depth_m: 0.023                      # source: orbbec.com
+    mass_kg: 0.068                      # source: orbbec.com "Weight 68g"
+    # Optical centres sit at y = +/-baseline/2 on the front face. Their height
+    # on the face is not published.
+    lens_z_m: 0.0                       # source: PENDING-CAD
+    # Visual geometry. Empty = the housing box above (a PLACEHOLDER). Set to a
+    # package:// URI once the vendor STEP has been exported to STL; the mesh
+    # must be in metres with its origin at the front-face centre, +x out of
+    # the glass, or `mesh_scale` / the URDF origin must say otherwise.
+    mesh: ""                            # source: PENDING-CAD
+    mesh_scale: [1.0, 1.0, 1.0]         # source: PENDING-CAD
+
+  sim:
+    # Exactly half the native 1280 x 800: same 16:10 aspect and FOV at a
+    # quarter of the pixels. the development notes measures the camera as the dominant cost
+    # on this Jetson.
+    width: 640                          # source: CHOICE (render budget)
+    height: 400                         # source: CHOICE (render budget)
+    # The colour near plane has to sit BELOW the depth floor, or the renderer
+    # rather than the sensor model decides the closest measurable range. Half
+    # the floor. The far plane only bounds the background render.
+    near_clip_fraction_of_min_range: 0.5  # source: CHOICE
+    far_clip_m: 20.0                    # source: CHOICE (background, unchanged)
+    # Sensor-level colour noise on both imagers, unchanged from the camera this
+    # replaced. Depth noise is NOT here: in render mode depth_perturb applies a
+    # seeded model derived from `precision`; in stereo mode it comes from the
+    # matcher itself.
+    color_noise_stddev: 0.005           # source: CHOICE
+    # Genuine stereo (a second rendered imager + stereo_image_proc matching)
+    # is OPT-IN until its render cost is approved. See DESIGN_DECISIONS D-55.
+    stereo_default: false               # source: CHOICE (pending approval, D-55)

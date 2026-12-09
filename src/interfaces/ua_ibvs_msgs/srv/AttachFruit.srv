@@ -1,0 +1,21 @@
+# Weld a picked fruit rigidly to the gripper, or release it.
+#
+# This is the clean interface the pick-and-place logic calls; it must NOT be
+# inlined into a motion script. Release is EXPLICIT: the fruit is held until
+# something asks for it back, never as a side effect of losing contact.
+#
+# fruit   the spawned fruit model name, e.g. "fruit_03". Empty with attach=false
+#         means "release whatever is currently held", which is what a sequencer
+#         aborting mid-carry wants.
+# attach  true = weld to the jaw at the current relative pose; false = release.
+string fruit
+bool attach
+---
+# ok      the weld reached the requested state AND was verified.
+# holding the fruit held after this call ("" if none).
+# detail  measured evidence: the jaw->fruit offset and the drift observed, in
+#         the workspace's logging convention (value AND threshold), so a
+#         refusal never reads as a bare verdict.
+bool ok
+string holding
+string detail

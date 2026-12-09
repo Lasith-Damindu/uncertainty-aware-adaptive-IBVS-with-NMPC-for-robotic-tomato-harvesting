@@ -1,0 +1,70 @@
+# Build artifacts
+build/
+install/
+log/
+*.log
+
+# Results (large, mount separately)
+results/
+*.csv
+*.png
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile*
+docker-compose*
+.dockerignore
+docker_ros2.sh
+
+# ROS 1 legacy (large, not needed)
+legacy_ros1/
+
+# ROS 2 control submodules (built from source in Dockerfile)
+src/ros2_control/
+src/ros_gz/
+src/ros2_controllers/
+src/ros2_control_cmake/
+src/realtime_tools/
+src/controller_msgs/
+src/backward_ros/
+src/gz_ros2_control/
+
+# Large data directories
+src/sim/ua_ibvs_sim/results/
+docs/results/
+*.json
+reachability_*.json
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Temporary files
+*.tmp
+*.bak
+*~
+*.bak-*
+.phase3/
+.run/
+.rtf/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Large mesh/model files not needed in build context (mounted at runtime)
+src/sim/ua_ibvs_sim/models/tomato_plant_aoc/meshes/
+src/sim/potato_arm_description/meshes/*.stl
+
+# Docker build cache
+.docker/

@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    # Monotonic wall budgets; discovery is not part of the ACK deadline.
+    grip_plugin_ready_timeout_s: 15.0
+    grip_detach_ack_timeout_s: 15.0
+    grip_detach_retry_period_s: 1.0
+    # Total requests, including the first request (not retries plus one).
+    grip_detach_max_retries: 8
+    grip_state_period_wall_s: 0.25
+    grip_cleanup_timeout_s: 15.0

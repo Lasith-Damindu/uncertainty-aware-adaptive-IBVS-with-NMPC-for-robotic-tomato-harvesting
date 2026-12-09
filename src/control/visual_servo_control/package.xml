@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>visual_servo_control</name>
+  <version>0.2.0</version>
+  <description>
+    The ROS nodes that run the visual servo laws: ibvs_node (error in the
+    image, range from the fruit's apparent radius) and pbvs_node (error in 3D,
+    range from stereo depth).
+
+    Both are thin ROS layers. The mathematics lives in visual_servo_core and
+    potato_arm_kinematics, neither of which imports ROS, so the laws stay
+    testable without a simulator.
+
+    They are the A0-style baseline arms of the ablation: ua_ibvs_rl's residual
+    node computes its own u_base from the same shared maths, which is what
+    makes alpha:=0 a genuine baseline rather than a different code path.
+
+    Ported from ROS 1 potato_arm_sim/scripts; dynamic_reconfigure became ROS 2
+    node parameters, preserving the gain-buffering semantics.
+    See docs/migration/ROS2_PORT.md M-22.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>ua_ibvs_msgs</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>potato_arm_msgs</exec_depend>
+  <exec_depend>visual_servo_core</exec_depend>
+  <exec_depend>potato_arm_kinematics</exec_depend>
+  <!-- grasp_sequencer_node: ground-truth poses and the detach
+       service live in ua_ibvs_sim (link_poses, gz_services). -->
+  <exec_depend>ua_ibvs_sim</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>trajectory_msgs</exec_depend>
+  <exec_depend>controller_manager_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+  <!-- fruit_bench (fruit layer): its own gz server, bridge and URDF expansion -->
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>ua_ibvs_perception</exec_depend>
+  <exec_depend>potato_arm_description</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

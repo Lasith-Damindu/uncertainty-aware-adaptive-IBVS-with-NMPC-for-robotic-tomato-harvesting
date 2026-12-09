@@ -1,0 +1,101 @@
+# =============================================================================
+# plate_optimizer.yaml -- Plate pose optimization configuration
+# =============================================================================
+#
+# This configures the plate pose optimizer which selects optimal plate poses
+# for picking mapped fruits. It uses a weighted scoring function combining:
+# 1. Reachability/manipulability from inverse map
+# 2. Number of fruits reachable from same pose (cluster preference)
+# 3. Plate travel distance (minimize travel)
+# 4. Lidar clearance (safety)
+# 5. Camera visibility (fruit in FOV at IBVS start distance)
+#
+# All tunable parameters live here, not in code.
+#
+# =============================================================================
+
+plate_optimizer:
+  # --- Input sources ----------------------------------------------------------
+  inputs:
+    inverse_map_path: "/tmp/reachability_inverse.npz"
+    fruit_map_topic: "/mobile_search/fruit_map"  # From mobile_search_node
+    lidar_topic: "/plate/lidar/scan"
+    camera_info_topic: "/gemini305/color/camera_info"
+    camera_frame: "camera_left_optical_frame"
+
+  # --- Scoring weights (sum should be 1.0 for interpretability) ---------------
+  # Higher weight = more important
+  weights:
+    w_reachability: 0.35      # Reachability/manipulability from inverse map
+    w_cluster_size: 0.25      # Number of fruits reachable from same pose
+    w_travel: 0.15            # Plate travel distance (negative - minimize)
+    w_lidar_clearance: 0.15   # Lidar clearance / safety
+    w_camera_visibility: 0.10 # Fruit in camera FOV at IBVS start distance
+
+  # --- Plate workspace --------------------------------------------------------
+  plate_workspace:
+    x_min: -1.5
+    x_max: 1.5
+    y_min: -1.0
+    y_max: 1.0
+    yaw_min: -3.14159265359
+    yaw_max: 3.14159265359
+    # Discretization for candidate generation
+    grid_resolution: 0.1       # m
+    yaw_resolution: 0.15       # rad
+
+  # --- Reachability scoring ---------------------------------------------------
+  reachability:
+    min_sigma: 0.02            # Minimum manipulability to consider reachable
+    use_inverse_map: true
+    inverse_map_path: "/tmp/reachability_inverse.npz"
+    fallback_max_distance: 0.4 # If no inverse map
+
+  # --- Cluster scoring --------------------------------------------------------
+  clustering:
+    max_cluster_distance: 0.3  # Fruits within this distance form a cluster
+    min_cluster_size: 1        # Minimum fruits per cluster
+    # Score bonus per additional fruit in cluster
+    bonus_per_fruit: 0.1
+
+  # --- Travel cost ------------------------------------------------------------
+  travel:
+    # Travel cost = w_travel * distance
+    # distance = sqrt(dx^2 + dy^2) + yaw_weight * dyaw
+    yaw_weight: 0.5            # Weight for yaw distance vs XY distance
+
+  # --- Lidar clearance --------------------------------------------------------
+  lidar:
+    enabled: true
+    topic: "/plate/lidar/scan"
+    safety_distance: 0.4       # Minimum distance from obstacles
+    check_angle_deg: 90        # Front cone angle
+    min_obstacle_points: 10
+    clearance_weight: 1.0      # Weight for clearance score
+
+  # --- Camera visibility ------------------------------------------------------
+  camera_visibility:
+    enabled: true
+    # IBVS start distance from fruit (from servo params)
+    ibvs_start_distance: 0.35  # m
+    # Camera FOV
+    hfov_deg: 94.0
+    vfov_deg: 68.0
+    # Fruit must be in FOV at start distance
+    # Score = 1.0 if in center, decaying to 0 at edge
+
+  # --- Optimization algorithm -------------------------------------------------
+  optimization:
+    # Greedy nearest-best or TSP
+    algorithm: "greedy"        # "greedy" or "tsp"
+    # Max candidates to evaluate per fruit
+    max_candidates_per_fruit: 20
+    # Random seed for reproducibility
+    seed: 42
+
+  # --- Output -----------------------------------------------------------------
+  output:
+    publish_markers: true
+    marker_topic: "/plate_optimizer/markers"
+    plan_topic: "/plate_optimizer/plan"
+    log_level: "INFO"

@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>harvest_eval</name>
+  <version>0.2.0</version>
+  <description>
+    Observation of a harvesting run: RViz markers for what the detector saw,
+    and a workbook recording every state element of a pick-and-place.
+
+    This fills the `evaluation/` slot that docs/migration/ROS2_PORT.md section 2
+    reserved. Nothing here is in the control path -- every node is a pure
+    observer, subscribing only, so it can be switched off or crash without
+    changing what the rig does. That property is deliberate and load-bearing:
+    an evaluation package that could perturb the thing it measures would make
+    every recorded number suspect.
+
+    Ported from ROS 1 potato_arm_sim/scripts/detection_markers_node.py and
+    pipeline_recorder_node.py. See docs/migration/ROS2_PORT.md M-32.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>potato_arm_msgs</exec_depend>
+  <exec_depend>potato_arm_kinematics</exec_depend>
+  <exec_depend>visual_servo_core</exec_depend>
+  <exec_depend>ua_ibvs_sim</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-openpyxl</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

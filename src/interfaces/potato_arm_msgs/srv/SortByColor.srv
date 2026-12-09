@@ -1,0 +1,22 @@
+# Triggers robot_arm_controller.ino's GET /coordinates, its colour-sorting
+# demo. The firmware bins the pixel coordinates into a 3x3 grid
+# (calculateGridPosition's windows: x 70-190 / 240-360 / 390-510, y 70-190 /
+# 230-350 / 370-490) and replays the hand-tuned ArmPositions::Pickup pose for
+# that cell, then drops into the bin for `color`.
+#
+# This is OPEN-LOOP GRID REPLAY, not a computed grasp: the pixel coordinates
+# only select one of nine pre-recorded poses, so accuracy is limited to the
+# grid, and coordinates outside every window silently fall back to cell 0.
+# For a real computed grasp use PickAndPlace.srv or the joint-level serial
+# driver instead.
+
+string color                # "red" | "green" | "blue" | "yellow"
+float32 u                   # pixel x, in the frame the grid windows were tuned on
+float32 v                   # pixel y
+int32 debug_mode            # 0 = full cycle, 1 = stop after approach, 2 = stop over the bin
+---
+bool success
+string message
+int32 grid_x                # which cell the firmware will have chosen, 0..2
+int32 grid_y
+bool in_grid                # false if u/v fell outside every window (firmware uses cell 0)

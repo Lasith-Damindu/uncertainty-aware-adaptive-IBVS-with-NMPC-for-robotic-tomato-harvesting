@@ -1,0 +1,57 @@
+# ros2_control configuration for arm:=potato_arm with gripper_type:=minsight.
+#
+# This config is used when the parallel sliding tactile gripper from
+# minsight_description is mounted on the potato_arm.
+#
+# The minsight slide gripper has one driven prismatic joint (left finger)
+# and one mimic joint (right finger). Both joints have position command
+# and state interfaces.
+#
+# The controller is a GripperActionController (position_controllers) on the
+# driven joint, which properly handles the mimic joint.
+
+controller_manager:
+  ros__parameters:
+    update_rate: 500  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+    gripper_controller:
+      type: position_controllers/GripperActionController
+
+arm_velocity_controller:
+  ros__parameters:
+    joints:
+      - base_z
+      - base_y
+      - shoulder_y
+      - elbow_y
+      - wrist_rot
+
+gripper_controller:
+  ros__parameters:
+    joint: minsight_left_finger_joint
+    action_monitor_rate: 20.0
+    goal_tolerance: 0.0005  # 0.5 mm tolerance on finger position
+    max_effort: 60.0
+    allow_stalling: true
+    stall_velocity_threshold: 0.001
+    stall_timeout: 0.5
+
+# ---------------------------------------------------------------------------
+# NOTES:
+# - The minsight gripper has two prismatic joints:
+#     minsight_left_finger_joint  (driven, position command)
+#     minsight_right_finger_joint (mimic, multiplier=1.0)
+# - The GripperActionController drives the left finger joint; the right
+#   finger follows via the mimic tag in the URDF.
+# - Joint limits are 0.0 (closed) to 0.030 (open, 60 mm gap).
+# - The gripper length from wrist_rot_link to grasp_frame is different
+#   from the simple gripper. Update JAW_CENTER_Z in potato_arm.urdf.xacro
+#   if needed, but the minsight macro defines its own grasp_frame.
+# - The wrist load cell is on minsight_mount_joint (fixed joint from
+#   wrist_rot_link to minsight_gripper_base), declared in the gazebo xacro.

@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!-- Minsight slide gripper integration for potato_arm.
+     Mounts the duino_slide_gripper onto wrist_rot_link.
+     Replaces the simple prismatic finger gripper with the parallel
+     sliding tactile gripper.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="potato_arm_minsight">
+
+    <xacro:include filename="$(find minsight_description)/urdf/duino_slide_gripper.urdf.xacro"/>
+
+  <xacro:macro name="minsight_gripper" params="prefix:='' parent:='wrist_rot_link' *origin
+                                                 use_gazebo:=true">
+
+    <!-- The slide gripper macro creates its own mount joint and base link. -->
+    <xacro:duino_slide_gripper prefix="${prefix}" parent="${parent}"
+                               use_gazebo="${use_gazebo}">
+      <xacro:insert_block name="origin"/>
+    </xacro:duino_slide_gripper>
+
+    <!-- TCP frame for grasp (already defined in duino_slide_gripper as grasp_frame) -->
+    <!-- The grasp_frame is the midpoint between the two gel pads -->
+    <!-- We alias it to tool0 for compatibility with existing code -->
+    <link name="tool0"/>
+    <joint name="tool0_fixed" type="fixed">
+      <parent link="${prefix}grasp_frame"/>
+      <child  link="tool0"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <!-- Approach frame: offset above the grasp frame along the approach axis (+z) -->
+    <link name="approach_frame"/>
+    <joint name="approach_frame_joint" type="fixed">
+      <parent link="${prefix}grasp_frame"/>
+      <child  link="approach_frame"/>
+      <origin xyz="0 0 0.10" rpy="0 0 0"/>  <!-- 10 cm above grasp frame -->
+    </joint>
+
+  </xacro:macro>
+
+</robot>

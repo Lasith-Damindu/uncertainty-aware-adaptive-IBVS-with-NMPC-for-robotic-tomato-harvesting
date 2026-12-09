@@ -1,0 +1,25 @@
+# Triggers robot_arm_controller.ino's GET /pickandplace, which is NOT a
+# setpoint write -- it is a whole canned routine:
+#
+#   open gripper -> move base_z/elbow_y/wrist_rot/shoulder_y/base_y to the
+#   commanded ticks -> close gripper -> lift 60 ticks -> swing to the fixed
+#   drop position (base_z=10) -> release -> return to ArmPositions::Camera
+#
+# It blocks for roughly 15 seconds and only answers HTTP when finished, so
+# the caller must allow a long timeout. The DROP LOCATION IS HARDCODED IN THE
+# FIRMWARE; there is no place-target field here because the firmware ignores
+# any such thing.
+#
+# Supply EITHER jaw_xyz (the server runs arm_kin.ik_best_pitch and converts to
+# ticks) OR use_ticks=true with ticks filled in directly.
+
+geometry_msgs/Point jaw_xyz    # target jaw centre, arm base frame, metres
+bool use_ticks                 # true -> ignore jaw_xyz, send `ticks` verbatim
+potato_arm_msgs/JointTicks ticks
+float64 gripper_len            # 0 = server default
+bool dry_run                   # solve and range-check, send nothing
+---
+bool success
+string message
+float64[] q                    # [base_z, base_x, shoulder_x, elbow_x] rad, if solved
+potato_arm_msgs/JointTicks sent_ticks

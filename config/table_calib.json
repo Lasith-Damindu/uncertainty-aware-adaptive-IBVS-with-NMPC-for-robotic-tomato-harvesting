@@ -1,0 +1,70 @@
+{
+ "H": [
+  [
+   0.0,
+   -0.0003838174355526766,
+   0.2800000011920929
+  ],
+  [
+   -0.00035156250232830664,
+   0.0,
+   0.0825000032782555
+  ],
+  [
+   0.0,
+   0.0,
+   1.0
+  ]
+ ],
+ "residual_m": [
+  3.488272428274014e-09,
+  2.14907591261718e-09,
+  3.261782898820028e-09,
+  4.264826483539525e-09
+ ],
+ "residual_max_m": 4.264826483539525e-09,
+ "residual_rms_m": 3.3769270211903805e-09,
+ "pixels": [
+  [
+   0.0,
+   0.0
+  ],
+  [
+   640.0,
+   0.0
+  ],
+  [
+   640.0,
+   480.0
+  ],
+  [
+   0.0,
+   480.0
+  ]
+ ],
+ "world": [
+  [
+   0.28,
+   0.0825
+  ],
+  [
+   0.28,
+   -0.1425
+  ],
+  [
+   0.09576763485477179,
+   -0.1425
+  ],
+  [
+   0.09576763485477179,
+   0.0825
+  ]
+ ],
+ "frame_size": [
+  640,
+  480
+ ],
+ "surface_z": 0.177,
+ "derived": true,
+ "note": "PROVISIONAL, DERIVED, NOT MEASURED. Composed from robot_vision_control.py's coo_to_ln/transform_coordinates/flip_xy chain (x_len=22.5cm, y_len=18.5cm, HEIGHT=0.177m). The residuals here are zero by construction because the source map is affine -- they are NOT an accuracy estimate. Valid only at 640x480 and only if the camera has not moved. Replace with table_calib_node.py before trusting a grasp."
+}

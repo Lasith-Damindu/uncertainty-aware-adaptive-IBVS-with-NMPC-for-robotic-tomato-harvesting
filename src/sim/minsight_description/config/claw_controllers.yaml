@@ -1,0 +1,20 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 200
+    use_sim_time: true
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    claw_controller:
+      type: position_controllers/GripperActionController
+
+claw_controller:
+  ros__parameters:
+    joint: claw_left_finger_joint
+    action_monitor_rate: 20.0
+    goal_tolerance: 0.0008
+    max_effort: 40.0
+    allow_stalling: true
+    stall_velocity_threshold: 0.001
+    stall_timeout: 0.5

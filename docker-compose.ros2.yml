@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  ros2-gazebo:
+    image: ros2_humble_tomoato:latest
+    container_name: ros2-gazebo-fruit
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility,graphics,display,video
+      - DISPLAY=${DISPLAY}
+      - QT_X11_NO_MITSHM=1
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - IGN_GAZEBO_RESOURCE_PATH=/ws/src/sim/ua_ibvs_sim/models:/ws/install/potato_arm_description/share:/ws/install/tomato_plantation_description/share
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:rw
+      - ./src:/ws/src:rw
+      - ./install:/ws/install:rw
+      - ./build:/ws/build:rw
+      - ./log:/ws/log:rw
+      - ./results:/ws/results:rw
+    network_mode: host
+    ipc: host
+    privileged: true
+    cap_add:
+      - SYS_ADMIN
+      - SYS_RESOURCE
+    devices:
+      - /dev/dri:/dev/dri
+    stdin_open: true
+    tty: true
+    command: bash -c "source /ws/install/setup.bash && exec bash"
+
+  ros2-gazebo-headless:
+    image: ros2_humble_tomoato:latest
+    container_name: ros2-gazebo-headless
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      - ROS_DOMAIN_ID=0
+      - ROS_LOCALHOST_ONLY=0
+      - IGN_GAZEBO_RESOURCE_PATH=/ws/src/sim/ua_ibvs_sim/models:/ws/install/potato_arm_description/share:/ws/install/tomato_plantation_description/share
+      - GZ_SIM_RENDER_ENGINE=ogre2
+    volumes:
+      - ./src:/ws/src:rw
+      - ./install:/ws/install:rw
+      - ./build:/ws/build:rw
+      - ./log:/ws/log:rw
+      - ./results:/ws/results:rw
+    network_mode: host
+    ipc: host
+    cap_add:
+      - SYS_ADMIN
+    command: bash -c "source /ws/install/setup.bash && exec bash"
+
+volumes:
+  ros2_install:
+  ros2_build:
+  ros2_log:

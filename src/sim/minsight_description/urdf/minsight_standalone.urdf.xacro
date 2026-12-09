@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<!-- Standalone model: one Minsight on a world link. Use this for rviz/gazebo demos;
+     for a real arm, xacro:include minsight.urdf.xacro and call the macro with your
+     own parent link and mounting origin. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="minsight_standalone">
+  <xacro:arg name="use_gazebo" default="true"/>
+
+  <link name="world"/>
+
+  <xacro:include filename="$(find minsight_description)/urdf/minsight.urdf.xacro"/>
+  <xacro:minsight prefix="minsight_" parent="world" use_gazebo="$(arg use_gazebo)">
+    <origin xyz="0 0 0.05" rpy="0 0 0"/>
+  </xacro:minsight>
+</robot>

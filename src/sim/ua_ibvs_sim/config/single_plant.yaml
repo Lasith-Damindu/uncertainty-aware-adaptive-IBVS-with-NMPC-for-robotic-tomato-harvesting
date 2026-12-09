@@ -1,0 +1,253 @@
+# =============================================================================
+#  single_plant.yaml -- parameters for the single-plant sequential harvest.
+#
+#  UNITS: SI unless the key says otherwise (_mm, _g, _deg, _N, _Nm).
+#
+#  PROVENANCE. Every number here is either
+#    (a) MEASURED  -- read off the geometry/CAD/simulator, source named;
+#    (b) DERIVED   -- computed from (a) or from tomato_biophysics.yaml;
+#    (c) UNVERIFIED-- a starting value that has not been checked against
+#                     literature or hardware. These are called out explicitly
+#                     and must not be reported as facts.
+# =============================================================================
+
+single_plant:
+
+  # ---------------------------------------------------------------------------
+  # SCENE PLACEMENT
+  # ---------------------------------------------------------------------------
+  # The arm stands on a 1.00 m pedestal and base_link/table_link are coincident,
+  # so base-frame z 0 == world z 1.00. Everything below is WORLD frame unless a
+  # key says base.
+  scene:
+    base_z_world: 1.00        # MEASURED: pedestal column 0.14x0.14x1.0 in
+                              # tomato_grasp.world; the arm spawns on its top.
+
+    # PLANT POSE IS NOT SET HERE. It is baked into the scaffold's own root joint
+    # pose, because <include><pose> in a world file is BROKEN for rendering on
+    # Gazebo Classic 11 -- physics and the renderer disagree by ~0.36 m. That
+    # was measured and is documented at length in scripts/regen_plant_model.sh.
+    # The inherited value is (0.403, -0.031, 0.038), chosen so a ripe fruit
+    # lands near base (0.28, 0, 0). Change it with:
+    #     python3 src/sim/ua_ibvs_sim/scripts/make_single_plant.py ... then re-place
+    # and re-run the reachability check in docs/single_plant/01_world.md.
+    plant_root_pose: [0.403, -0.031, 0.038]   # MEASURED, inherited
+
+  # ---------------------------------------------------------------------------
+  # FRUIT SELECTION
+  # ---------------------------------------------------------------------------
+  fruit:
+    # *** THESE THREE KEYS ARE NOT READ. Kept as documentation only. ***
+    #
+    # fruit_field declares num_fruit, seed and reach_bias as ROS 2 PARAMETERS
+    # and takes them from the launch file, per the development notes' config convention:
+    # node tunables are declared parameters, and this file is the description
+    # of ONE experimental condition, logged verbatim into episode metadata.
+    # It only ever loads `fruit.contact_by_ripeness` and the contact scalars
+    # below from here.
+    #
+    # They are annotated rather than deleted because they were silently WRONG,
+    # not merely unused: a reader who changed num_fruit here got no effect and
+    # no diagnostic. The live defaults are in
+    # potato_arm_bringup/launch/pick_place.launch.py.
+    #
+    # HOW MANY ANCHORS, AND HOW MANY REACHABLE, ARE NOT WRITTEN DOWN HERE.
+    # This line used to say "56 anchor sites ... of which 4 pass"; after the
+    # Bathiya swap it was 16 and 2, and nothing failed when it went stale. Ask
+    # the model instead -- the counts are derived from the scaffold's own joint
+    # chain and the sequencer's own shell:
+    #     ros2 run ua_ibvs_sim check_anchor_attachment
+    #     python3 -c "from ua_ibvs_sim.anchor_attachment import reach_report"
+    # See D-44.
+    num_fruit: 24             # NOT READ -- see pick_place.launch.py
+    seed: 0                   # NOT READ -- see pick_place.launch.py
+    reach_bias: 0.2           # NOT READ -- see pick_place.launch.py
+
+    # ---------------------------------------------------------------------
+    # CONTACT, DERIVED FROM HERTZ AND THE MEASURED MODULI. NOT HAND-TUNED.
+    # ---------------------------------------------------------------------
+    # What was here before: mu 2.0, kp 1000000.0, kd 100.0, carried over from
+    # cherry_tomato because it was "the configuration the existing grasps were
+    # tuned against". Two of those three are not physical:
+    #
+    #   mu 2.0   No dry contact has a friction coefficient of 2. The previous
+    #            comment said so itself -- "not the fruit's own 0.68".
+    #   kp 1e6   MEASURED against the Hertz derivation in
+    #            tomato_plantation_description/scripts/check_physics.py, using
+    #            this scene's own 18 anchors and their ripeness stages:
+    #                kp = 2 E* sqrt(R d0),   E* = E/(1-nu^2)
+    #            gives kp 1707 .. 5894 N/m across the anchors. The shipped
+    #            value is 317x the median of that. At 1e6 N/m a 0.026 kg fruit
+    #            resists indentation like a machined part, so contact is
+    #            effectively rigid and every grasp-force number is a number
+    #            about the solver, not about a tomato.
+    #   kd 100   ~40x the derived 1.3 .. 3.3 N s/m.
+    #
+    # kp and kd are now per-ripeness, because E and tan_delta are: a red fruit
+    # is 5.3x softer than a green one and the anchors span four stages. The
+    # table is keyed by ripeness and fruit_field selects the row for each
+    # anchor. Radius enters through sqrt(R), which varies only 1.5x across the
+    # anchors, so it is folded in at the stage's mean radius rather than
+    # computed per fruit -- stated here so the approximation is visible.
+    #
+    #   kd = 2 zeta sqrt(kp m),  zeta = tan_delta / 2
+    #
+    # source: derived from tomato_plantation_description/config/
+    #         tomato_biophysics.yaml ripeness_stages (E_MPa, nu, tan_delta)
+    #         via the Hertz linearisation in check_physics.py. d0 = min_depth.
+    #
+    # THIS WILL MAKE GRASPS SOFTER AND MAY MAKE THEM FAIL MORE OFTEN. That is
+    # the point: the previous values made contact rigid and high-friction,
+    # which flattered the grasp. A failure at physical parameters is a result;
+    # a success at unphysical ones is not.
+    num_fruit_note: "see num_fruit above"
+
+    # Fruit-against-pad friction. source: tomato_biophysics.yaml
+    # contact_friction.mu_rubber = 0.68, i.e. tomato skin on an elastomer pad,
+    # which is what the DM-Tac pads are. mu_silicone (0.85) is the alternative
+    # if the rig's pads are silicone rather than rubber; mu_tomato (0.42) is
+    # fruit-on-fruit and is NOT this contact.
+    mu: 0.68
+    # Fallbacks, used only if a ripeness is missing from contact_by_ripeness.
+    # NOTE: plain decimals, NOT 1.0e6. PyYAML 5.3 follows YAML 1.1, where
+    # scientific notation needs a signed exponent (1.0e+6); "1.0e6" loads as a
+    # STRING and the first arithmetic on it fails far from here.
+    kp: 3000.0
+    kd: 2.5
+    min_depth: 0.0005         # this IS the d0 the kp table is linearised about
+    max_vel: 0.0              # disables bounce-limit correction, which
+                              # otherwise flicks light bodies out of the jaws
+    velocity_decay_linear: 0.2
+    velocity_decay_angular: 0.2
+
+    # Per-ripeness Hertz contact. Regenerate with
+    #   scripts/derive_fruit_contact.py
+    contact_by_ripeness:
+      green:     {kp: 12659.0, kd: 5.06}
+      breaker:   {kp:  6960.0, kd: 4.32}
+      turning:   {kp:  5772.0, kd: 2.35}
+      pink:      {kp:  4113.0, kd: 2.50}
+      light_red: {kp:  3003.0, kd: 2.52}
+      red:       {kp:  2048.0, kd: 2.11}
+
+  # ---------------------------------------------------------------------------
+  # SOFTWARE ABSCISSION -- the virtual pedicel
+  # ---------------------------------------------------------------------------
+  # WHY THIS IS A SOFTWARE SPRING AND NOT AN ODE JOINT.
+  # Gazebo Classic has no breakable-joint primitive, and no detachable-joint
+  # plugin is installed on this machine (checked: gazebo_plugins ships force,
+  # f3d, bumper, ft_sensor, harness -- none of them break a joint on a force
+  # threshold). A fruit that is a LINK of the plant model can never be carried
+  # away, because a link cannot be removed from a spawned model at runtime.
+  #
+  # So each fruit is an independent rigid body from the first frame, and the
+  # pedicel is a spring-damper applied through libgazebo_ros_force.so. The
+  # spring force is computed from the fruit's MEASURED displacement from its
+  # anchor, so the break is triggered by real simulated mechanics, not by a
+  # script deciding the pick has succeeded. What is NOT physical: the spring
+  # itself is integrated by a ROS node at a finite rate, not by ODE.
+  abscission:
+    rate_hz: 100.0            # spring update rate; see stability note below
+
+    # THIS IS NOT THE PEDICEL'S STIFFNESS AND MUST NOT BE READ AS ONE.
+    #
+    # It was declared here as `stiffness_n_per_m: 250.0 # DERIVED`, independently
+    # of the SDF joint springs that generate_plantation.py derives from
+    # tomato_biophysics.yaml. The two disagreed by 41x and this one was wrong:
+    #   MEASURED on the rig (lateral sweep, F <= 0.10 N linear regime)  5.96 N/m
+    #   DERIVED from the biophysics chain (Euler-Bernoulli, series)     6.13 N/m
+    #   declared here                                                 250.00 N/m
+    # The real value now lives ONCE, in config/fruit_anchors*.yaml `meta`,
+    # written by scripts/derive_pedicel_meta.py from the same inputs the SDF
+    # uses. Do not restate it here or anywhere else. See D-43.
+    #
+    # STEP (b) IS DONE, AND THIS IS NO LONGER THE DEFAULT.
+    # `abscission_node` now decides on the knuckle's own bending moment,
+    # M = k_knuckle * |theta| >= Mb, with theta the RESULTANT of the two
+    # abscission joint angles read straight off the simulator. k_knuckle and Mb
+    # come from config/fruit_anchors.yaml `meta` -- one source, D-43.
+    #
+    # Why the angle had to come from the simulator rather than from displacement:
+    # the compliance is shared with the truss joint pj1, which MEASURED saturates
+    # at exactly its +/-1.5 rad limit while the knuckle is still at ~3% of its
+    # own. Past saturation the structure is rigid, force rises with NO further
+    # displacement, and a stretch estimate reads no change exactly where
+    # detachment happens.
+    #
+    # The gain below drives `criterion:=legacy_stretch` ONLY, which exists to
+    # reproduce the old behaviour for comparison and is never the default. It is
+    # a proxy gain, not a stiffness, and it DROPS THE CROP: measured 2026-09-09,
+    # 15 of 16 fruit detached under their own weight between sim t 8.2 and
+    # 20.6 s with no arm motion, once D-43 corrected the threshold to the
+    # derived 2.18-2.41 N without correcting this.
+    legacy_stretch_gain_n_per_m: 250.0   # PROXY GAIN, criterion:=legacy_stretch only
+
+    # Damping. DERIVED: critical damping for the lightest fruit is
+    #   c = 2*sqrt(k*m) = 2*sqrt(250*0.013) = 3.6 N s/m.
+    # Slightly over-damped so a released-but-not-detached fruit settles instead
+    # of ringing, which would chatter the detach test.
+    damping_n_s_per_m: 4.5    # DERIVED
+
+    # Stability gate, not a tuning knob. The explicit spring is integrated at
+    # rate_hz, so it needs omega*dt << 1:
+    #   omega = sqrt(k/m) = sqrt(250/0.013) = 139 rad/s (lightest fruit)
+    #   omega*dt at 100 Hz = 1.39   <-- TOO HIGH on its own, which is why the
+    # damping above is set over-critical: with zeta > 1 the response is
+    # non-oscillatory and the explicit integration stays bounded. If you raise
+    # stiffness or lower rate_hz, re-check this number. Measured behaviour is
+    # recorded in docs/single_plant/01_world.md.
+    max_omega_dt: 1.5
+
+    # Detachment must be SUSTAINED, not a single spike. A momentary contact
+    # transient as the jaws close can exceed the threshold for one tick without
+    # representing a real pull.
+    detach_hold_ticks: 5      # UNVERIFIED starting value
+    # Hard ceiling on the spring force, so a runaway (e.g. the fruit trapped
+    # against the scaffold while the arm drives on) cannot inject unbounded
+    # energy into the solver.
+    max_spring_force_n: 40.0
+
+    # ------------------------------------------------------------------
+    # STAGE-DEPENDENT DETACHMENT FORCE
+    # ------------------------------------------------------------------
+    # base_force_n is the cultivar's straight-pull detachment force. The
+    # scaffold was generated with --cultivar cocktail, whose
+    # `detach_force_N: 9.0` comes from tomato_biophysics.yaml.
+    base_force_n: 9.0         # from tomato_biophysics.yaml cultivars.cocktail
+    #
+    # Multipliers scale that by ripeness -- riper fruit abscises more easily.
+    # *** UNVERIFIED *** These are the "relative detachment force" column of the
+    # seed table supplied with the farm-migration brief (Appendix A). They have
+    # NOT been checked against literature and carry no citation. They materially
+    # change robot behaviour, so treat them as calibration starting points and
+    # re-fit against a pull test before reporting any result that depends on
+    # them.
+    stage_multiplier:
+      green:     1.00         # UNVERIFIED
+      breaker:   0.90         # UNVERIFIED
+      turning:   0.75         # UNVERIFIED
+      pink:      0.60         # UNVERIFIED
+      light_red: 0.50         # UNVERIFIED
+      red:       0.40         # UNVERIFIED
+    #
+    # Resulting thresholds at base 9.0 N (DERIVED from the two blocks above):
+    #   turning 6.75 N | pink 5.40 N | light_red 4.50 N | red 3.60 N
+    # Sanity: the gripper can deliver ~40 N of friction hold (2*mu*N at the
+    # 10 N/finger effort cap), so it can pull all of these without slipping.
+
+  # ---------------------------------------------------------------------------
+  # BUCKET
+  # ---------------------------------------------------------------------------
+  # Geometry here is MEASURED off models/bucket/model.sdf -- note the SDF's own
+  # header comments contradict its geometry (it claims 0.10 m deep and a rim at
+  # z 0.995; the actual cavity is 0.0725 m deep with the rim at 1.0075). These
+  # are the real numbers. Phase 2 owns the full config/bucket.yaml and the
+  # containment test; this block exists so Phase 1's world can place it.
+  bucket:
+    model: bucket
+    # Base-frame placement. IK-checked: solves at pitch +120 deg.
+    pose_base: [0.1226, -0.2628, 0.0]
+    inner_half_x: 0.110       # MEASURED: walls at +-0.1125, thickness 0.005
+    inner_half_y: 0.110       # MEASURED
+    floor_top_z_world: 0.935  # MEASURED: floor plate centre 0.9325 + 0.005/2
+    rim_z_world: 1.0075       # MEASURED: wall centre 0.9550 + 0.105/2

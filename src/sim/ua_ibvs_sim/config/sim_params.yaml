@@ -1,0 +1,144 @@
+# Single source of truth for one experimental condition.
+# Every field here is logged verbatim into the episode metadata, so a result
+# file can always be traced back to the exact scene that produced it.
+
+episode:
+  seed: 0                    # controls target placement AND disturbance streams
+  duration_s: 20.0
+  settle_s: 1.0              # physics settling before the controller is enabled
+
+target:
+  model_name: "target_plant"
+  fruit_link: "target_plant::fruit"
+
+  # PER-ARM, because the two arms have different reach and different DOF.
+  # target_randomizer.py selects the block by /sim/arm (set from the `arm`
+  # launch arg) and takes the JOINT NAMES from /arm_velocity_controller/joints
+  # rather than repeating them here — one list, one place to forget.
+  #
+  # A scene shared between arms would be worse than useless: the shipped
+  # nominal_xyz of [0.32, 0, 0] puts the fruit 0.497 m from the potato_arm's
+  # base and OUT OF ITS REACH, so every episode would be a censored failure
+  # attributed to the controller.
+  arms:
+
+    generic6r:
+      # randomised placement, uniform in a box around the nominal pose
+      nominal_xyz: [0.32, 0.00, 0.0]
+      jitter_xyz:  [0.05, 0.10, 0.0]
+      jitter_yaw:  0.30
+      # randomised arm start configuration (rad), uniform +/- about nominal.
+      #
+      # DERIVED, NOT CHOSEN — must stay equal to bringup.launch's -J flags.
+      # The previous value [0.0, -0.35, 0.80, 0.0, -0.45, 0.0] aimed the
+      # camera 70 deg above horizontal with the fruit BEHIND the image plane;
+      # depth coverage measured 0.0%. This pose was solved against the URDF's
+      # kinematics to put the fruit at pixel (320, 180), Z = 0.393 m, and
+      # verified live at 55.9% coverage, median 1.037 m.
+      nominal_q: [0.0, -1.57, 1.54, -0.12, 1.60, 0.0]
+      # Every corner stays inside the URDF <limit> travel with >= 0.10 rad
+      # spare; the binding joints are joint_2 (margin 0.33 vs jitter 0.20) and
+      # joint_5 (margin 0.30 vs jitter 0.20).
+      jitter_q:  [0.30,  0.20, 0.25, 0.20, 0.20, 0.30]
+
+    potato_arm:
+      # MEASURED, and matched to potato_arm_sim's own working point. The arm
+      # is mounted at base_z_world = 0.38 (bringup.launch) against fruit fixed
+      # at world z = 0.380, so the target sits at (0.279, 0, 0.0) in the BASE
+      # frame - the identical base-frame position potato_arm_sim's glasshouse
+      # puts its ripe fruit at, (0.279, 0.002, 1.000) with a 1.00 m pedestal.
+      # arm_kin.ik_best_pitch() solves every one of the 81 points on the 9x9
+      # grid over this nominal +/- this jitter. Re-measure if base_z_world,
+      # the plant's fruit height or arm_kin's geometry changes.
+      nominal_xyz: [0.279, 0.00, 0.0]
+      jitter_xyz:  [0.05, 0.08, 0.0]
+      jitter_yaw:  0.30
+      # potato_arm_sim's OWN home pose, unchanged: equal to sim.launch's -J
+      # flags, home_pose_node.py's `home` param and vs_experiment.HOME, and to
+      # bringup.launch's -J flags here. An episode therefore starts where every
+      # existing servo result on this rig started.
+      #
+      # It transfers verbatim only because base_z_world = 0.38 reproduces the
+      # base-frame geometry it was derived for. At ground mounting the same
+      # angles put the fruit BEHIND the image plane.
+      nominal_q: [0.0, -2.0995, 2.7322, 1.3708, 0.0]
+      # Every corner stays strictly inside the URDF <limit> travel:
+      #   base_z     0.0    +/- 0.30 in [-2.2321, 1.9841]
+      #   base_y    -2.0995 +/- 0.15 in [-3.1416, 0.0]
+      #   shoulder_y 2.7322 +/- 0.15 in [ 0.0,    2.9322]
+      #   elbow_y    1.3708 +/- 0.15 in [-1.4923, 1.8064]
+      #   wrist_rot  0.0    +/- 0.30 in [-1.0210, 1.1780]
+      jitter_q:  [0.30, 0.15, 0.15, 0.15, 0.30]
+
+# WIND WAS REMOVED. See docs/ua_ibvs/DESIGN_DECISIONS.md D-32.
+#
+# There is no `wind:` block any more, and this note is here so that a run
+# recorded before D-32 -- whose logged sim_params.yaml DOES carry one -- is
+# recognisable rather than merely absent. The block described an
+# Ornstein-Uhlenbeck gust delivered as a persistent wrench; it was never
+# validated under Fortress, for the reason its own comment gave: persistent
+# wrenches accumulate, so a changing force must clear-then-set, and clear and
+# set are separate topics with no ordering guarantee.
+
+# TICK RATE FOR THE REMAINING DISTURBANCE STREAMS.
+#
+# This used to be `wind.rate_hz`, and the whole node's timer was derived from
+# it -- so deleting the wind block would have silently re-parented occlusion
+# and illumination onto a hardcoded default in Python, which the development notes' config
+# convention forbids. It is therefore relocated here rather than dropped.
+#
+# 50 Hz is carried over unchanged from wind.rate_hz so that occlusion and
+# illumination event timing is bit-identical across D-32. Both streams are
+# deterministic schedules evaluated against the episode clock, so the rate sets
+# only the quantisation of an event boundary: at 50 Hz an event starts within
+# 20 ms of its t_start_s. source: carried over from wind.rate_hz, D-32.
+disturbances:
+  tick_rate_hz: 50.0
+
+# WIND DISTURBANCE (Phase 1a). Ornstein-Uhlenbeck gust:
+#   dF = -(F / tau) dt + sigma * sqrt(2 / tau) dW
+# Published as a PERSISTENT wrench on /world/<w>/wrench/persistent.
+# Default disabled (enabled: false). Enable via launch argument wind_enabled:=true
+# or by setting wind.enabled: true in this file.
+# tau_s: correlation time (s). sigma_N: force intensity (N).
+wind:
+  enabled: false
+  tau_s: 2.0
+  sigma_N: 0.5
+
+occlusion:
+  enabled: true
+  model_name: "occluder"
+  parked_pose: [0.20, -0.60, 0.38]
+  # each entry sweeps the leaf across the optical axis for `duration_s`
+  events:
+    - {t_start_s: 6.0,  duration_s: 0.5}
+    - {t_start_s: 11.0, duration_s: 1.0}
+    - {t_start_s: 15.5, duration_s: 2.0}
+
+illumination:
+  enabled: false
+  light_name: "workspace_light"
+  # multiplicative brightness schedule applied to the light's diffuse colour
+  base_diffuse: [0.72, 0.72, 0.70]
+  events:
+    - {t_start_s: 8.0, scale: 0.35}     # sudden shadow
+    - {t_start_s: 9.5, scale: 1.00}
+
+depth_noise:
+  enabled: true
+  # axial stereo noise grows with the square of range:
+  #   sigma_Z(Z) = sigma0 + k_quad * Z^2
+  # `sensor` DERIVES both from the Gemini 305's published precision
+  # (gemini305.yaml precision: <=1 % at 0.5 m), giving sigma0 = 0 and
+  # k_quad = 0.02 /m -- see ua_ibvs_sim.gemini305.depth_noise_model (D-55).
+  # A number overrides, which keeps k_quad a sweep axis. APPLIED ONLY when the
+  # perception depth is the render (stereo:=false); genuine stereo depth
+  # carries the matcher's own error and depth_perturb adds none on top.
+  sigma0_m: sensor
+  k_quad: sensor
+  dropout_prob: 0.01         # fraction of pixels set to NaN
+  quantize_mm: 0.0           # >0 emulates integer-millimetre depth
+  publish_16uc1: true        # also publish uint16 millimetres, matching the
+                             # real camera driver, so the mm<->m conversion path
+                             # is exercised in simulation too

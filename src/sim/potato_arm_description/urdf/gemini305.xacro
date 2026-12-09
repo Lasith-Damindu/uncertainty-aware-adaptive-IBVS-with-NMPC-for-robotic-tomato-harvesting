@@ -1,0 +1,87 @@
+<?xml version="1.0"?>
+<!--
+  Orbbec Gemini 305: housing link and optical frames, from config/gemini305.yaml.
+
+  ONE geometry for both arms. potato_arm.urdf.xacro builds the real rig's
+  camera_link from these macros, and ua_ibvs_sim's gemini305.urdf.xacro builds
+  the generic 6R stand-in's camera from the same ones, so the two cannot
+  describe different cameras. Every number is read from the spec file; nothing
+  here is a literal (the development notes "Derive, never copy"). See DESIGN_DECISIONS D-55.
+
+  FRAMES (REP-103 / REP-105):
+    <housing link>          origin = CENTRE OF THE FRONT FACE, +x out of the
+                            glass, +y left (the stereo axis), +z up.
+    <left optical frame>    at (0, +baseline/2, lens_z), z forward, x right,
+                            y down. The colour stream IS the left imager and
+                            depth is registered to it, so colour, depth and
+                            the stereo disparity are all expressed here.
+    <right optical frame>   at (0, -baseline/2, lens_z), same rotation.
+                            baseline = the +x offset of the LEFT frame as seen
+                            from the RIGHT one, which is what
+                            stereo_info_node reads back from TF.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="G305_SPEC_FILE"
+                  value="$(find potato_arm_description)/config/gemini305.yaml"/>
+  <xacro:property name="G305" value="${xacro.load_yaml(G305_SPEC_FILE)['gemini305']}"/>
+  <xacro:property name="G305_BASELINE" value="${G305['baseline_m']}"/>
+  <xacro:property name="G305_BOX_X" value="${G305['housing']['depth_m']}"/>
+  <xacro:property name="G305_BOX_Y" value="${G305['housing']['width_m']}"/>
+  <xacro:property name="G305_BOX_Z" value="${G305['housing']['height_m']}"/>
+  <xacro:property name="G305_MASS"  value="${G305['housing']['mass_kg']}"/>
+  <xacro:property name="G305_LENS_Z" value="${G305['housing']['lens_z_m']}"/>
+
+  <!-- The housing link. The box sits BEHIND the origin (the origin is the
+       front face), so the collision and inertial origins are half a depth
+       back. Visual is the vendor mesh when gemini305.yaml names one, and the
+       housing box - a PLACEHOLDER - until then. Inertia is the solid box's,
+       m/12 (b^2 + c^2), the same formula the rest of this description uses. -->
+  <xacro:macro name="gemini305_housing" params="link material">
+    <link name="${link}">
+      <visual>
+        <xacro:if value="${G305['housing']['mesh'] == ''}">
+          <origin xyz="${-G305_BOX_X/2} 0 0" rpy="0 0 0"/>
+          <geometry><box size="${G305_BOX_X} ${G305_BOX_Y} ${G305_BOX_Z}"/></geometry>
+        </xacro:if>
+        <xacro:unless value="${G305['housing']['mesh'] == ''}">
+          <origin xyz="0 0 0" rpy="0 0 0"/>
+          <geometry>
+            <mesh filename="${G305['housing']['mesh']}"
+                  scale="${' '.join(str(s) for s in G305['housing']['mesh_scale'])}"/>
+          </geometry>
+        </xacro:unless>
+        <material name="${material}"/>
+      </visual>
+      <collision>
+        <origin xyz="${-G305_BOX_X/2} 0 0" rpy="0 0 0"/>
+        <geometry><box size="${G305_BOX_X} ${G305_BOX_Y} ${G305_BOX_Z}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${G305_MASS}"/>
+        <origin xyz="${-G305_BOX_X/2} 0 0"/>
+        <inertia ixx="${G305_MASS/12*(G305_BOX_Y*G305_BOX_Y + G305_BOX_Z*G305_BOX_Z)}" ixy="0" ixz="0"
+                 iyy="${G305_MASS/12*(G305_BOX_X*G305_BOX_X + G305_BOX_Z*G305_BOX_Z)}" iyz="0"
+                 izz="${G305_MASS/12*(G305_BOX_X*G305_BOX_X + G305_BOX_Y*G305_BOX_Y)}"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+
+  <!-- Left and right optical frames on an existing housing link. -->
+  <xacro:macro name="gemini305_optical_frames" params="housing left right">
+    <link name="${left}"/>
+    <joint name="${left}_joint" type="fixed">
+      <parent link="${housing}"/>
+      <child link="${left}"/>
+      <!-- "left" in the camera's own view = +y of the housing link -->
+      <origin xyz="0 ${G305_BASELINE/2} ${G305_LENS_Z}" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <link name="${right}"/>
+    <joint name="${right}_joint" type="fixed">
+      <parent link="${housing}"/>
+      <child link="${right}"/>
+      <origin xyz="0 ${-G305_BASELINE/2} ${G305_LENS_Z}" rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

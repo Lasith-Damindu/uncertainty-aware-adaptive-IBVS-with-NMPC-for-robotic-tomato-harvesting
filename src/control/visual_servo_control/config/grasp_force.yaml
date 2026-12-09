@@ -1,0 +1,82 @@
+# Ripeness- and size-aware grasp force control (fruit layer, Phase 3).
+# Read by visual_servo_control.grasp_force.GraspConfig.from_yaml and loaded as
+# ROS parameters by any node that runs the controller. Physical fruit and
+# gripper properties are NOT here: they come from tomato_biophysics.yaml and
+# the URDF. These are tuning choices, and each says what it trades.
+/**:
+  ros__parameters:
+    grasp_force:
+      # ---- policy: how hard to squeeze ----------------------------------
+      # Friction-hold safety factor on F_req = SF m (g + a) / (2 mu).
+      safety_factor: 1.5
+      # Ceiling = margin * min(F_crush, F at which Hertz peak pressure hits
+      # p_bruise). Never raised to make a grasp pass (Phase 6 rule).
+      ceiling_margin: 0.8
+      # Nominal largest jaw acceleration during lift/transport, m/s^2.
+      accel_nominal_mps2: 3.0
+      # Slowest the planner may go before declining a grasp, m/s^2. Below
+      # this the cycle time is unacceptable; the grasp is declined instead.
+      accel_min_mps2: 0.5
+      # What the planner may try, in order, before it declines (Task 1b).
+      # slow: lower the acceleration. support: roll the wrist support_roll_deg
+      # so the lower pad carries the weight normally (grasp_force.grasp_loads);
+      # only used where the executor says it can (fruit_bench support_grasp).
+      # [slow] = the Phase 3-5 behaviour.
+      fallback_strategies: [slow, support]
+      # CHOICE: 90 = closing axis vertical, the whole weight on the lower pad.
+      support_roll_deg: 90.0
+      # Below this a confident classification is NOT trusted: plan for the
+      # softest plausible stage and the largest plausible size.
+      min_confidence: 0.7
+      # How "plausible" is decided below min_confidence (grasp_force.
+      # conservative_estimate). posterior_set: the smallest set of stages
+      # holding plausible_coverage of the posterior. any_probability: the
+      # Phase 3 rule (every stage with p > 0, i.e. always the softest).
+      conservative_mode: posterior_set
+      # CHOICE. Held-out within-one-stage accuracy was 99.4 % (Phase 4).
+      plausible_coverage: 0.99
+      # Task 6 (safety bias). Even a CONFIDENT estimate is planned for the
+      # next-riper stage when that stage is the runner-up (ripeness is
+      # ordered: a confident miss is almost always one stage). false = the
+      # Phase 3-5 behaviour. neighbour_min_p2: the runner-up's posterior must
+      # reach this to count (0 = always, the rule as specified).
+      neighbour_softer: true
+      neighbour_min_p2: 0.0
+      # Planned diameter error for the mass bound. CHOICE above the MEASURED
+      # held-out maximum silhouette size error, 3.06 % (Phase 4).
+      size_error_margin: 0.05
+      # ---- closing -------------------------------------------------------
+      # Closing force while the pads travel in air, N. Low so first contact
+      # is gentle: terminal finger speed is F / joint damping.
+      close_force_n: 0.3
+      # Both pads must report fruit contact this many consecutive samples
+      # before the squeeze starts (debounce first touch).
+      contact_confirm_samples: 3
+      # Fallback when a contact sensor is silent: finger speed below this for
+      # contact_confirm_samples while closing counts as stalled on the fruit.
+      stall_speed_mps: 0.002
+      # Force ramp from close_force_n to target, N/s. Slower = smaller
+      # overshoot on soft fruit, longer cycle.
+      ramp_rate_n_per_s: 10.0
+      # Time at target force before reporting HOLD (settling), s.
+      settle_s: 0.2
+      # ---- holding and slip ----------------------------------------------
+      # Contact counts as LOST only after this many consecutive samples with
+      # neither pad touching (hysteresis against sensor dropouts).
+      contact_lost_samples: 10
+      # EMA smoothing of the slip rate, 0..1 (weight of the newest sample).
+      slip_filter_alpha: 0.2
+      # Filtered tangential slip rate above which the grasp is slipping, m/s.
+      slip_rate_threshold_mps: 0.005
+      # Consecutive over-threshold samples before reacting.
+      slip_confirm_samples: 3
+      # Force added per confirmed slip event, N (never past the ceiling).
+      slip_step_n: 0.3
+      # Samples to wait after a re-tighten before judging slip again.
+      slip_cooldown_samples: 10
+      # ---- release -------------------------------------------------------
+      open_force_n: 1.0
+      # Release is complete when both fingers are within this of fully open, m.
+      open_tolerance_m: 0.002
+      release_timeout_s: 3.0
+      close_timeout_s: 5.0

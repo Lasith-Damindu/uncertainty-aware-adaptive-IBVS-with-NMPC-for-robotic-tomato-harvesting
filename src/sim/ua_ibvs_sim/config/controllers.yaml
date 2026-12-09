@@ -1,0 +1,92 @@
+# ros2_control configuration, loaded by the in-simulation controller_manager
+# that ign_ros2_control starts (see urdf/arm.urdf.xacro).
+#
+# Only a VELOCITY interface is exposed. IBVS and the NMPC both emit joint
+# velocity commands, so a position controller would mean an extra, undocumented
+# integrator inside the plant - which would quietly change the closed-loop order
+# and invalidate any stability argument. Initial poses are set through the
+# simulator's set-pose service instead (see target_randomizer.py).
+#
+# PORTED FROM ros_control (docs/migration/ROS2_PORT.md M-13)
+# ----------------------------------------------------------
+#   joint_state_controller/JointStateController
+#       -> joint_state_broadcaster/JointStateBroadcaster   (renamed upstream;
+#          it is a broadcaster, not a controller, and ROS 2 says so)
+#   velocity_controllers/JointGroupVelocityController       (same name, and
+#          still the right one)
+#   publish_rate: 250                                       -> the broadcaster
+#          inherits controller_manager's update_rate, so the rate is stated
+#          once here instead of twice.
+#
+# update_rate is the controller_manager's own loop, run by the simulation's
+# physics step. 500 Hz matches real_time_update_rate in worlds/ibvs_bench.world;
+# they are the same clock and must not drift apart.
+
+controller_manager:
+  ros__parameters:
+    update_rate: 500  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+arm_velocity_controller:
+  ros__parameters:
+    joints:
+      - joint_1
+      - joint_2
+      - joint_3
+      - joint_4
+      - joint_5
+      - joint_6
+
+# ---------------------------------------------------------------------------
+# ACTUATION MODEL: STILL kinematic_velocity ON THIS ARM. READ BEFORE QUOTING A
+# CONSTRAINT-SATISFACTION RESULT.
+# ---------------------------------------------------------------------------
+# The ROS 1 note here said: without PID gains, DefaultRobotHWSim drives a
+# VelocityJointInterface joint with SetParam("vel") - an ODE joint MOTOR that
+# follows the command KINEMATICALLY, bypassing inertia, gravity load and the
+# URDF's effort limits entirely.
+#
+# THE SAME IS TRUE UNDER FORTRESS, by the same mechanism under a different
+# name. ign_ros2_control's IgnitionSystem writes a velocity command interface
+# straight to the joint's velocity command in the physics engine, so the joint
+# again tracks the commanded rate instantly and the <limit effort> in the URDF
+# is not enforced. The port did not fix this and did not make it worse; it
+# carried it across unchanged, deliberately, so that the ROS 1 and ROS 2 runs
+# differ in as few respects as possible.
+#
+# THIS IS A RESEARCH-INTEGRITY ISSUE, NOT A LOG-TIDINESS ONE. A visual servo
+# evaluated against a plant that tracks velocity perfectly and instantly looks
+# markedly better than the same servo driving a real arm, and none of the
+# constraint-satisfaction claims in MATH_SPEC Part 6 mean anything if the
+# effort limits are not enforced.
+#
+# So it must appear as
+#     actuation_model: kinematic_velocity
+# in every result file, and no constraint-satisfaction claim from MATH_SPEC
+# Part 6 may be made against it. This is a REPORTED limitation, not a silent
+# one.
+#
+# SIZING, kept from the ROS 1 file for whoever closes this. These are the
+# generic 6R stand-in's joints: damping 0.5 N m s/rad, friction 0.05 N m,
+# effort limit 20.0 N m, link masses 0.1-0.9 kg. P must supply the damping
+# torque at the commanded rate with headroom, so P = 20 draws 6 N m at a
+# 0.3 rad/s error against a 20 N m cap. D is 0 because the derivative of a
+# velocity error is acceleration, and differencing a noisy velocity at 500 Hz
+# turns jitter into full-scale torque.
+#
+# Gains were sized and swept on the potato_arm variant (see
+# controllers_potato_arm.yaml for the measurement table) and no value of P was
+# found that is simultaneously stable and accurate at the ros_control rate.
+# Enabling an untested set on the DEFAULT arm - the one check.launch.py gates
+# on, and the one every existing result was produced with - would trade a
+# documented, honest limitation for an undocumented regression.
+#
+# To close it under Fortress, add per-joint PID parameters to the
+# <command_interface name="velocity"> block in urdf/arm.urdf.xacro, re-run the
+# sweep, and change the stamped actuation_model. Do not do one without the
+# others.

@@ -1,0 +1,64 @@
+# Fruit size and ripeness perception (fruit layer, Phase 4).
+# Camera geometry and noise come from potato_arm_description/config/gemini305.yaml;
+# stage colours from tomato_biophysics.yaml. Everything here is a CHOICE and
+# is labelled as such: none of it is a measurement.
+/**:
+  ros__parameters:
+    fruit_perception:
+      bg_margin_m: 0.05           # fruit must be this much in front of the background
+      max_step_m: 0.015           # depth continuity when growing the fruit mask
+      # Camera randomisation per frame (exposure gain, per-channel white-balance
+      # gain). Colour noise std is gemini305 sim.color_noise_stddev.
+      exposure_range: [0.6, 1.5]
+      wb_range: [0.85, 1.15]
+      # Classifier: trained on a separate seed (seed + train_seed_offset),
+      # n_train_per_cell fruit per (cultivar, stage, lighting).
+      train_seed_offset: 1000
+      n_train_per_cell: 6
+      lda_reg: 0.001
+      # White balance and size method are CHOSEN ON THE TRAINING SPLIT by
+      # error/accuracy; the test split never influences them.
+      candidates_white_balance: [none, grey, leaf]
+      candidates_size_method: [silhouette, spheroid]
+      camera_standoff_m: 0.20     # camera to fruit centre; gemini305 ideal range 0.07-0.50
+      jaw_retract_m: 0.12         # jaw backs off along -x while the camera looks
+
+    # Lighting conditions. CHOICE (no source): chosen to span a clear midday,
+    # open shade, and red/blue LED grow lighting. Colours are linear RGB.
+    lighting:
+      names: [sun, shade, growlamp]
+      sun:
+        ambient: [0.35, 0.35, 0.33]
+        background: [0.7, 0.8, 0.95]
+        lights:
+          - {type: directional, diffuse: [1.0, 0.96, 0.90], direction: [-0.4, 0.3, -1.0], shadows: true}
+      shade:
+        ambient: [0.40, 0.43, 0.50]
+        background: [0.5, 0.55, 0.6]
+        lights:
+          - {type: directional, diffuse: [0.30, 0.33, 0.40], direction: [0.0, 0.0, -1.0]}
+      growlamp:
+        ambient: [0.22, 0.08, 0.20]
+        background: [0.2, 0.05, 0.2]
+        lights:
+          - {type: point, diffuse: [1.0, 0.25, 0.85], pose: [0.10, 0.0, 0.70]}
+          - {type: point, diffuse: [1.0, 0.25, 0.85], pose: [0.10, 0.3, 0.60]}
+
+    # ---- v4 perception A/B scene options (fruit_bench ref_patch / white_light)
+    # Grey reference card beside the fruit, facing the camera, for the 'patch'
+    # white balance (fruit_perception.patch_balance). CHOICE: a mid-grey of
+    # equal albedo in all channels (a real card would be a measured one, e.g.
+    # an X-Rite grey), 30 mm square, 70 mm to the side of the fruit centre at
+    # the fruit's range, so the same light reaches both and it stays clear of
+    # the jaw's path. position_m is relative to the fruit centre (x, y, z).
+    ref_patch:
+      albedo_rgb: [0.5, 0.5, 0.5]
+      size_m: 0.03
+      position_m: [0.0, 0.07, 0.0]
+    # White active illumination at the camera (SIMULATION ONLY, user decision
+    # 2026-10-20). CHOICE: dimmer than the grow lamp's red, because under the
+    # grow lamp 12.5 % of fruit pixels already clip in R (MEASURED, v3 training
+    # frames); it adds the green the magenta lamp lacks. Offset from the lens.
+    white_light:
+      diffuse: [0.45, 0.45, 0.45]
+      offset_m: [0.0, 0.0, 0.03]

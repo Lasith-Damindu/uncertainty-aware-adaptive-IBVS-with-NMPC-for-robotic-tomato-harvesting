@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ua_ibvs_rl</name>
+  <version>0.2.0</version>
+  <description>
+    Residual reinforcement learning on top of the analytic servo law: SAC, the
+    analytic training environment, the observation/normalisation layer, the
+    reward, and the safety projection that bounds what a policy may command.
+
+    The residual is ADDITIVE to a base controller that already works, and the
+    projection is what makes that safe: rate clamp, joint limits, a collision
+    refusal and a zeroing gate near singularities, each reported with the
+    measured value and the threshold it was compared against.
+
+    Everything except residual_policy_node imports no ROS, so training and the
+    R1-R5 tests run on a laptop with no simulator. ResidualState lives in
+    ua_ibvs_rl_msgs because rosidl cannot generate interfaces inside an
+    ament_python package.
+
+    See docs/ua_ibvs/RESIDUAL_RL.md and docs/migration/ROS2_PORT.md M-09.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>ua_ibvs_rl_msgs</exec_depend>
+  <exec_depend>potato_arm_msgs</exec_depend>
+  <exec_depend>visual_servo_core</exec_depend>
+  <!-- command_out: the ONE units/topic conversion every law shares.
+       Duplicating it here would recreate the drift it prevents. -->
+  <exec_depend>visual_servo_control</exec_depend>
+  <exec_depend>potato_arm_kinematics</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

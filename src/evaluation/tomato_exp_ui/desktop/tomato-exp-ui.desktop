@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Tomato Harvest Experiment UI
+Comment=Parameter sweeps + auto pick-and-place + dataset logging for the potato_arm rig
+Exec=/home/jetson/ros2_ws/install/tomato_exp_ui/share/tomato_exp_ui/desktop/tomato-exp-ui
+Terminal=false
+Categories=Development;Science;Robotics;

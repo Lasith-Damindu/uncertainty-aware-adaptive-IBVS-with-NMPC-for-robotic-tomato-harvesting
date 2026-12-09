@@ -1,0 +1,74 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ua_ibvs_sim</name>
+  <version>0.2.0</version>
+  <description>
+    The benchmark simulation the UA-DIBVS-NMPC math spec is written against:
+    an eye-in-hand arm, a compliant tomato target, two distractors, a sweepable
+    occluder, seeded scene randomisation and seeded occlusion /
+    illumination disturbances.
+
+    ROS 2 Humble + Gazebo Fortress. Ported from ROS 1 Noetic + Gazebo Classic
+    11; the physics engine changed with it (ODE -> DART), so results from the
+    two eras are NOT poolable. That, and every other behavioural difference the
+    port introduced, is recorded in docs/migration/ROS2_PORT.md and in the
+    header of worlds/ibvs_bench.world.
+
+    check_sim is the acceptance gate: it does not check that the simulation
+    runs, it checks that the simulation is fit to produce publishable results.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>ua_ibvs_msgs</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <!-- node_runtime: every node here starts and stops through it, so Ctrl-C is
+       a clean exit instead of a pybind11 RuntimeError out of rclpy's own
+       signal handler. No cycle: visual_servo_core depends only on
+       potato_arm_kinematics and potato_arm_description. -->
+  <exec_depend>visual_servo_core</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>visualization_msgs</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+
+  <!-- simulator and the ROS bridge -->
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>harvest_gazebo_plugins</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
+  <!-- The system plugin and the ign_ros2_control/IgnitionSystem hardware
+       class both come from gz_ros2_control; `ign_ros2_control` is an empty
+       compatibility shim (ament_package() and nothing else). Depend on what
+       actually provides the code. -->
+  <exec_depend>gz_ros2_control</exec_depend>
+
+  <!-- controllers loaded by the in-simulation controller_manager -->
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>controller_manager_msgs</exec_depend>
+  <exec_depend>joint_state_broadcaster</exec_depend>
+  <exec_depend>velocity_controllers</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <!-- Orbbec Gemini 305 (D-55): the spec file, and genuine stereo matching -->
+  <exec_depend>potato_arm_description</exec_depend>
+  <exec_depend>stereo_image_proc</exec_depend>
+  <exec_depend>stereo_msgs</exec_depend>
+  <exec_depend>potato_arm_msgs</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

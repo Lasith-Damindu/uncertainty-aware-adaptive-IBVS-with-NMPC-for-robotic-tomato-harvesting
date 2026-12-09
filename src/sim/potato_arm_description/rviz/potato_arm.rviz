@@ -1,0 +1,176 @@
+# RViz 2 config for the potato_arm description on its own.
+#
+# PORTED FROM ROS 1 rviz, exactly as launch/plantation.rviz was, and for the
+# same reason: rviz2 resolves every `Class:` through pluginlib and the ROS 1
+# names do not exist, so the file failed at the first panel with
+#
+#   [ERROR] [rviz2]: PluginlibFactory: The plugin for class 'rviz/Displays'
+#   failed to load. Error: According to the loaded plugin descriptions the
+#   class rviz/Displays with base class type rviz_common::Panel does not exist.
+#
+# It is two prefixes, not one -- panels moved to rviz_common, displays, tools
+# and view controllers to rviz_default_plugins:
+#
+#   rviz/Displays  -> rviz_common/Displays          rviz/Grid       -> rviz_default_plugins/Grid
+#   rviz/Selection -> rviz_common/Selection         rviz/RobotModel -> rviz_default_plugins/RobotModel
+#   rviz/Views     -> rviz_common/Views             rviz/TF         -> rviz_default_plugins/TF
+#   rviz/Interact  -> rviz_default_plugins/Interact rviz/Orbit      -> rviz_default_plugins/Orbit
+#   rviz/MoveCamera-> rviz_default_plugins/MoveCamera
+#   rviz/Select    -> rviz_default_plugins/Select
+#
+# THE ROBOTMODEL DISPLAY ALSO CHANGED ITS INPUT, and fixing only the class
+# names leaves an RViz that starts cleanly and shows no arm. ROS 1 read the
+# description out of a PARAMETER (`Robot Description: robot_description`);
+# ROS 2 subscribes to a TOPIC. Hence `Description Source: Topic` plus a
+# `Description Topic` block.
+#
+# `Durability Policy: Transient Local` is load-bearing, not boilerplate:
+# robot_state_publisher publishes /robot_description ONCE, latched. A VOLATILE
+# subscriber that connects after that moment never receives it, and the symptom
+# is an empty viewport with nothing in the log.
+#
+# TWO ROS 1-ONLY PROPERTIES ARE DROPPED rather than carried:
+#   Global Options `Default Light`  -- not a property of rviz2's VisualizationManager
+#   Orbit `Field of View`           -- not a property of rviz2's Orbit controller
+# Both are replaced in ROS 2 by the Orbit `Focal Shape *` keys, which are added.
+# Verified against the installed plugin descriptions and libraries, not assumed.
+#
+# NO LAUNCH FILE LOADS THIS. potato_arm_description ships no launch file; use it
+# against a running bring-up with
+#   rviz2 -d $(ros2 pkg prefix potato_arm_description)/share/potato_arm_description/rviz/potato_arm.rviz
+#
+# Fixed Frame is `base_link`, which exists on both descriptions that carry this
+# arm -- potato_arm_description's own (root `base_mount`) and ua_ibvs_sim's
+# potato_arm_sim wrapper (root `world`). `world` would NOT: the bare description
+# has no such link.
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 78
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+        - /RobotModel1
+        - /TF1
+      Splitter Ratio: 0.5
+    Tree Height: 617
+  - Class: rviz_common/Selection
+    Name: Selection
+  - Class: rviz_common/Views
+    Expanded:
+      - /Current View1
+    Name: Views
+    Splitter Ratio: 0.5
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.5
+      Cell Size: 0.05
+      Class: rviz_default_plugins/Grid
+      Color: 160; 160; 164
+      Enabled: true
+      Line Style:
+        Line Width: 0.03
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 20
+      Reference Frame: base_link
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Collision Enabled: false
+      Description File: ""
+      Description Source: Topic
+      Description Topic:
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /robot_description
+      Enabled: true
+      Links:
+        All Links Enabled: true
+        Expand Joint Details: false
+        Expand Link Details: false
+        Expand Tree: false
+        Link Tree Style: Links in Alphabetic Order
+      Mass Properties:
+        Inertia: false
+        Mass: false
+      Name: RobotModel
+      TF Prefix: ""
+      Update Interval: 0
+      Value: true
+      Visual Enabled: true
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Frame Timeout: 15
+      Frames:
+        All Enabled: true
+      Marker Scale: 0.15
+      Name: TF
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Tree:
+        {}
+      Update Interval: 0
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: base_link
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 0.9
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.06
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Focal Point:
+        X: 0.1
+        Y: 0
+        Z: 0.15
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.01
+      Pitch: 0.5
+      Target Frame: base_link
+      Value: Orbit (rviz_default_plugins)
+      Yaw: 0.9
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 900
+  Hide Left Dock: false
+  Hide Right Dock: false
+  QMainWindow State: ""
+  Selection:
+    collapsed: false
+  Views:
+    collapsed: false
+  Width: 1200
+  X: 60
+  Y: 40

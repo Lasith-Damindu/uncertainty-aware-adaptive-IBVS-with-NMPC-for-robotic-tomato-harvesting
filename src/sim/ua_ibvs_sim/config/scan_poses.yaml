@@ -1,0 +1,11 @@
+# Scan poses for multi-fruit perception.
+# Each pose is 5 joint angles [base_z, base_y, shoulder_y, elbow_y, wrist_rot] in radians.
+# The camera is on wrist_rot_link, so all 5 joints move the camera.
+scan_poses:
+  - [0.0, -2.0995, 2.7322, 1.3708, 0.0]    # home: clear view of outer truss
+  - [0.5, -2.0, 2.5, 1.2, 0.0]              # left: see left side of truss
+  - [-0.5, -2.0, 2.5, 1.2, 0.0]             # right: see right side
+  - [0.0, -1.7, 2.3, 1.0, 0.0]              # up: see upper truss
+  - [0.0, -2.3, 2.9, 1.5, 0.0]              # down: see lower truss
+  - [0.8, -2.0, 2.4, 1.3, 0.0]              # far left
+  - [-0.8, -2.0, 2.4, 1.3, 0.0]             # far right

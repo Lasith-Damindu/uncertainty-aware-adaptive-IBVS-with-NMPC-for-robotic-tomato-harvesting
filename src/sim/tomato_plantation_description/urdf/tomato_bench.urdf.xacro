@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<!-- Minimal hand-authored scene: a bench with one fruit of each ripeness
+     stage, for gripper and force-control testing. Expand with:
+       xacro urdf/tomato_bench.urdf.xacro > /tmp/bench.urdf              -->
+<robot name="tomato_bench" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:include filename="$(find tomato_plantation_description)/urdf/macros/deformable_fruit.xacro"/>
+
+  <xacro:arg name="cultivar" default="round"/>
+  <xacro:arg name="lod"      default="2"/>
+
+  <link name="world"/>
+  <link name="bench">
+    <inertial><mass value="20.0"/>
+      <inertia ixx="1" ixy="0" ixz="0" iyy="1" iyz="0" izz="1"/></inertial>
+    <visual>
+      <origin xyz="0 0 -0.01"/>
+      <geometry><box size="1.2 0.3 0.02"/></geometry>
+      <material name="bench"><color rgba="0.55 0.57 0.6 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.01"/>
+      <geometry><box size="1.2 0.3 0.02"/></geometry>
+    </collision>
+  </link>
+  <joint name="bench_joint" type="fixed">
+    <parent link="world"/><child link="bench"/>
+    <origin xyz="0 0 0.75"/>
+  </joint>
+
+  <xacro:tomato_fruit name="f_green"   parent="bench" cultivar="$(arg cultivar)"
+                      stage="green"     lod="$(arg lod)" xyz="-0.45 0 0.06"/>
+  <xacro:tomato_fruit name="f_breaker" parent="bench" cultivar="$(arg cultivar)"
+                      stage="breaker"   lod="$(arg lod)" xyz="-0.27 0 0.06"/>
+  <xacro:tomato_fruit name="f_turning" parent="bench" cultivar="$(arg cultivar)"
+                      stage="turning"   lod="$(arg lod)" xyz="-0.09 0 0.06"/>
+  <xacro:tomato_fruit name="f_pink"    parent="bench" cultivar="$(arg cultivar)"
+                      stage="pink"      lod="$(arg lod)" xyz="0.09 0 0.06"/>
+  <xacro:tomato_fruit name="f_ltred"   parent="bench" cultivar="$(arg cultivar)"
+                      stage="light_red" lod="$(arg lod)" xyz="0.27 0 0.06"/>
+  <xacro:tomato_fruit name="f_red"     parent="bench" cultivar="$(arg cultivar)"
+                      stage="red"       lod="$(arg lod)" xyz="0.45 0 0.06"/>
+</robot>

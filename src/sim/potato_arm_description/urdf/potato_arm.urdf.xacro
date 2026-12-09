@@ -1,0 +1,768 @@
+<?xml version="1.0"?>
+<robot name="potato_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!--
+    Model of the ACTUAL arm this repository builds toward.
+
+    GEOMETRY SOURCE (changed 2026-08-02): all lengths and joint offsets are
+    now MEASURED FROM THE MANUFACTURER'S CAD MODEL,
+    src/YFRobot_6DOF_Model/model.dae (SketchUp export, inch units), by
+    locating the six servo output-shaft axes of the assembled arm in that
+    file. The per-link meshes in potato_arm_description/meshes/*.stl are
+    extracted from the same file and are expressed in these link frames.
+    The old values (L1=0.105, L2=0.130, PIVOT_Z=0.122, gripper_len=0.050)
+    came from arm_kin.py's inherited constants and are NOT what the CAD
+    says; keep potato_arm_kinematics/arm_kin.py and this file in sync.
+
+    Measured chain (base plate top = z 0):
+      base_z (yaw) axis        vertical through the base centre
+      base_y (pitch) axis      z = 0.0909 m, and 0.0098 m IN FRONT of the
+                               yaw axis (the shoulder bracket is offset;
+                               the old model wrongly made them coaxial)
+      shoulder_y axis          0.1005 m further along the first link
+      elbow_y (wrist pitch)    0.1262 m further along the second link
+      wrist_rot (roll) axis    offset (-0.0129, 0, +0.0154) m from the
+                               wrist-pitch axis, along the tool z
+      claw finger pivot        0.118 m along the roll axis
+      fingertips               0.174 m along the roll axis
+      jaw centre (pad mid)     ~0.150 m along the roll axis
+                               => ~0.165 m along the tool from the wrist
+                                  pitch axis, NOT the old 0.050 m.
+
+    Kinematically this is a 5-DOF serial chain: yaw, pitch, pitch, pitch
+    (wrist), roll, plus a 1-DOF parallel gripper, landing on the PCA9685's
+    six physical servo channels (base_z, base_y, shoulder_y, elbow_y,
+    wrist_rot, gripper) from pick_and_place_server.ino. "6DOF" in this
+    project means those six channels, and this file names links/joints to
+    match the firmware's wire protocol exactly so potato_arm_control can
+    drive it without a name translation layer.
+
+    IMPORTANT, from arm_kin.py's own docstring: tool pitch is exactly
+    Sigma = base_y + shoulder_y + elbow_y. elbow_y is a PURE ORIENTATION
+    joint (its link translation happens before its rotation, so it does not
+    move the wrist origin): it is the wrist pitch, not a fourth arm link.
+
+    =====================================================================
+    JOINT LIMITS HERE ARE THE PHYSICAL TRAVEL, NOT THE PLANNING ENVELOPE
+    =====================================================================
+    These <limit> bounds describe what the SERVOS CAN REACH: they are
+    robot_arm_controller.ino's SERVO_LIMITS mapped through arm_ticks. They
+    are deliberately WIDER than arm_kin.JOINT_BOUNDS, the tighter envelope
+    the planner restricts itself to:
+
+      URDF limits      -> "can the hardware physically be here?"  Used to
+                          render and to sanity check telemetry.
+      JOINT_BOUNDS     -> "will the planner choose to go here?"   Used by
+                          ik()/validate() to refuse risky targets.
+
+    The tick map behind these numbers is still the unmeasured hand fit
+    (see arm_ticks.py). After calibrate_joint_node.py has been run,
+    regenerate them with potato_arm_description/scripts/
+    urdf_limits_from_ticks.py. The CAD fixes the GEOMETRY of this model;
+    it cannot fix the tick map.
+  -->
+
+  <!-- ==================================================================
+       SIMULATION SWITCHES (added 2026-08-07 for potato_arm_sim)
+       Both default to the historical behaviour, so every existing launch
+       (display.launch, bringup.launch, grasp.launch) renders EXACTLY as
+       before and nothing downstream moves. potato_arm_sim overrides them.
+
+       use_mimic  : gripper_mimic carries a <mimic> tag so robot_state_
+                    publisher mirrors the second finger from the first.
+                    Gazebo's ros_control has NO mimic-joint support, so in
+                    sim the tag is dropped and the finger becomes a real
+                    actuated joint that the gripper controller drives to the
+                    same value. Leaving the tag in AND actuating the joint
+                    would give robot_state_publisher and Gazebo two
+                    different opinions about where the finger is.
+       use_table  : the purely visual RViz tabletop. In the glasshouse world
+                    the scene supplies its own bench, and this massless link
+                    would otherwise be lumped into base_link by Gazebo and
+                    render a phantom slab through the soil bed.
+       ================================================================== -->
+  <xacro:arg name="use_mimic" default="true"/>
+  <xacro:arg name="use_table" default="true"/>
+  <!-- use_gazebo: whether to include Gazebo-specific elements (sensors, plugins). -->
+  <xacro:arg name="use_gazebo" default="false"/>
+  <!-- gripper_type: "simple" (default, original prismatic fingers) or
+       "minsight" (parallel sliding tactile gripper from minsight_description).
+       The simple gripper is the default to preserve backward compatibility.
+       The minsight gripper provides tactile sensing and parallel jaw motion. -->
+  <xacro:arg name="gripper_type" default="simple"/>
+  <!-- grip_stop_margin : how far BEYOND the physical jaw travel the finger
+       joints' URDF stops are placed. DEFAULT 0 - on hardware the stop IS
+       the travel, and nothing here changes that.
+       Sim only, and it is not a preference. MEASURED 2026-08-20 on Fortress
+       + DART: a finger joint resting exactly on its position limit stops
+       responding to the position controller entirely - a sustained close
+       command left it at 0.030000 with velocity 0.000000 and effort
+       0.0002 N (no contact, no servo force), and it stayed locked until an
+       external wrench pushed it off the stop. From any position strictly
+       inside the range the same command tracks in ~0.1 s of sim time.
+       grasp_sequencer_node.OPEN is 0.030 = GRIPPER_MAX_OPEN/2 exactly, so
+       every "open the jaw" in the harvest pipeline parked the joint on the
+       constraint and the following close silently did nothing. A margin
+       here keeps 0.030 commandable as "fully open" while leaving the
+       solver's constraint 0.5 mm away, which is what unlocks it. -->
+  <xacro:arg name="grip_stop_margin" default="0.0"/>
+
+  <!-- All measured off src/YFRobot_6DOF_Model/model.dae; see header. -->
+  <xacro:property name="PIVOT_Z" value="0.0909"/>   <!-- base plate to base_y axis -->
+  <xacro:property name="SHOULDER_X" value="0.0098"/><!-- base_y axis sits this far in front of the yaw axis -->
+  <xacro:property name="L1" value="0.1005"/>        <!-- base_y axis to shoulder_y axis -->
+  <xacro:property name="L2" value="0.1262"/>        <!-- shoulder_y axis to elbow_y (wrist) axis -->
+  <!-- wrist_rot (roll) axis relative to the elbow_y axis, in elbow_y_link's
+       frame (z = tool axis): the roll axis is NOT through the wrist pivot. -->
+  <xacro:property name="ROLL_OFF_X" value="-0.0129"/>
+  <xacro:property name="ROLL_OFF_Z" value="0.0154"/>
+  <!-- Jaw centre (finger pad midpoint) along the roll axis from the
+       wrist_rot origin. Claw pivot 0.118, fingertips 0.174. -->
+  <xacro:property name="JAW_CENTER_Z" value="0.150"/>
+  <!-- FULL JAW SPAN. Raised 0.060 -> 0.081 on 2026-09-08.
+       SIZED FROM THE LITERATURE AND THE CULTIVAR, NOT FROM ONE FRUIT.
+       0.060 gave a clear span of 60 - 2x3 = 54.0 mm between pad faces, which
+       is below every published tomato end-effector envelope:
+         Zhang 2023  cherry-tomato gripper      0    - 61.6  mm
+         Lu 2022     multi-knuckle inscribed    77.83- 105.20 mm
+       and below the fruit range itself (Quispe-Choque 2022, 50 accessions:
+       equatorial 17.85 - 75.55 mm). It could not open around any DoA
+       indeterminate table cultivar: Bathiya/Thilina 56.9 mm and Maheshi
+       64.7 mm equatorial all exceed 54.0 mm.
+       0.081 = 64.7 mm (largest target, Maheshi) + 2 x 5 mm approach clearance
+               + 2 x 3 mm finger thickness. Clear span 74.7 mm; capacity
+               64.7 mm equatorial / 62.2 mm d_eq / ~125 g. Inside the Lu
+               envelope. See DESIGN_DECISIONS D-43.
+       VERIFIED NOT TO TOUCH ARM KINEMATICS: this feeds only the two finger
+       joint <limit> blocks. JAW_CENTER_Z is independent, and arm_kin's
+       GRIPPER_LEN_DEFAULT is a separate constant, so reach
+       (R0+L1+L2+GRIPPER_LEN = 0.4019 m) is unchanged. -->
+  <xacro:property name="GRIPPER_MAX_OPEN" value="0.081"/>
+  <!-- Finger pad length along the tool axis. The pads straddle JAW_CENTER_Z,
+       so they occupy JAW_CENTER_Z +/- FINGER_LEN/2 and the wrist BODY has to
+       stop at their root - see WRIST_BODY_LEN and the wrist collision. -->
+  <xacro:property name="FINGER_LEN" value="0.030"/>
+  <xacro:property name="WRIST_BODY_LEN" value="${JAW_CENTER_Z - FINGER_LEN/2}"/>
+  <xacro:property name="PI" value="3.14159265359"/>
+
+  <!-- ==================================================================
+       JOINT DAMPING AND FRICTION (added 2026-08-07)
+
+       RViz and robot_state_publisher IGNORE <dynamics> completely, so these
+       change nothing about how this file has always rendered. They exist
+       because Gazebo does read them, and without them the simulated arm is
+       violently unstable: these links carry inertias of 1e-5..1e-4 kg m^2
+       while the <limit> tags allow up to 5 N m, which is roughly 50,000
+       rad/s^2 of available acceleration into a joint with NO friction at all.
+       Any position controller then rings and saturates. Measured before this
+       was added: joint velocities of 65 rad/s and every effort pinned to its
+       limit while merely trying to HOLD a pose.
+
+       The values are also physically right, which is why they belong here
+       rather than in a sim-only overlay. These joints are hobby servos
+       driving through a high-ratio gearbox; the reflected rotor inertia and
+       gear friction dominate the link's own dynamics and are exactly what
+       damping/friction model. A frictionless servo joint does not exist.
+
+       These are ESTIMATES, in the same spirit as the tick map: they are not
+       measured from the hardware. Nothing in the real-hardware path depends
+       on them, so a wrong value costs simulation fidelity and nothing else.
+       ================================================================== -->
+  <!-- THE STABILITY LIMIT THESE MUST RESPECT. ODE integrates joint damping
+       EXPLICITLY, so a damping b on a joint of effective inertia I with
+       timestep dt is only stable while
+
+            b * dt / I  <  1        i.e.   b  <  I / dt
+
+       At dt = 1 ms that is b < 0.1 for I = 1e-4, and b < 0.01 for the
+       1e-5 inertias in this model. The first attempt at these values used
+       b = 0.30 on the arm and 0.10 on the wrist, which put wrist_rot
+       (izz = 1e-5) at a ratio of 10 - and the simulation duly exploded:
+       wrist_rot wound to 4*pi, shoulder_y to -2*pi and the gripper states
+       went NaN within a second. The values below stay under the limit, and
+       potato_arm_sim additionally turns on Gazebo's implicitSpringDamper for
+       every joint, which integrates damping implicitly and removes the
+       cliff altogether. Belt and braces, because a NaN here is silent until
+       something downstream reads a joint state and misbehaves. -->
+  <xacro:property name="JOINT_DAMPING" value="0.05"/>   <!-- N m s/rad -->
+  <xacro:property name="JOINT_FRICTION" value="0.02"/>  <!-- N m -->
+  <xacro:property name="WRIST_DAMPING" value="0.005"/>
+  <xacro:property name="WRIST_FRICTION" value="0.002"/>
+  <xacro:property name="GRIP_DAMPING" value="2.0"/>     <!-- N s/m, prismatic -->
+  <xacro:property name="GRIP_FRICTION" value="0.2"/>    <!-- N -->
+
+  <!-- MAXIMUM GRIP FORCE PER FINGER, newtons. This is the actuator's
+       saturation limit, and with a position-commanded finger driven past the
+       fruit surface it IS the grip force: the joint pushes until it saturates.
+
+       WAS 10.0, AND THAT WAS 1.70x THE SAFE GRIP FORCE. MEASURED 2026-09-05
+       with a static 20 mm target clamped in the jaws: the finger joint
+       reported 10.20 N of effort, i.e. it saturated at the old limit, against
+       `contact.safe_grip_force_N: 6.0` in
+       tomato_plantation_description/config/tomato_biophysics.yaml: the
+       sustained force a 2-pad gripper may apply over ~400 mm^2 before
+       `bruise_pressure_kPa: 55.0` initiates subsurface bruising. The rig was
+       squeezing every fruit half again as hard as its own biophysics allows,
+       and nothing reported it because the pad force was structurally zero
+       until D-39.
+
+       6.0 is NOT a tuning choice. It is safe_grip_force_N, and it mirrors a
+       cited constant rather than restating one: change it there, not here.
+
+       WHAT IT COSTS, stated because it is a real consequence and not a
+       regression. Friction hold is 2*mu*N = 2*0.68*6.0 = 8.16 N, which is far
+       above the heaviest fruit's weight (0.45 N) but BELOW a green fruit's
+       straight-pull detachment force of 9.0 N. So a green fruit will slip in
+       the jaws before it abscises. That is the correct physical outcome for a
+       gripper held to a non-bruising force, and it is a result worth
+       reporting, not a fault to tune away. -->
+  <!-- 5.0 N SINCE 2026-10-29 (readiness T2.4, user decision). With the
+       finger position-commanded past the fruit surface the actuator
+       saturates and the pad force overshoots the limit: 6.31 / 6.49 / 6.32 /
+       6.22 N were measured against 6.0. The actuator limit is therefore set
+       1 N under safe_grip_force_N (still 6.0, the biological limit, which
+       the scorer checks against), the way a current-limited real gripper is
+       set below its object's limit. Friction hold becomes 2*0.68*5.0 =
+       6.8 N, still far above the heaviest fruit's weight. A position hold
+       at a force target was tried first and lost both grasped fruit in the
+       detach pull (Report_results/T2). grip_force_max_n:=6.0 restores the
+       previous limit. -->
+  <xacro:arg name="grip_force_max_n" default="5.0"/>
+  <xacro:property name="GRIP_FORCE_MAX_N" value="$(arg grip_force_max_n)"/>
+  <!-- Gripper check, since that one is a MASS not an inertia: the finger is
+       0.01 kg, so the same rule gives b < m/dt = 10 N s/m. 2.0 sits well
+       inside it. -->
+
+  <!-- Camera: ORBBEC GEMINI 305, MOUNTED ON THE ARM (DESIGN_DECISIONS D-55).
+       Passive colour stereo, 18 mm baseline, 42 x 42 x 23 mm. Every camera
+       number - housing, mass, baseline, and in simulation the resolution,
+       FOV and range - comes from config/gemini305.yaml through
+       urdf/gemini305.xacro; nothing below restates one.
+
+       MOUNT HISTORY, because the bracket moved three times and each move
+       carried a lesson that still constrains it:
+         original  elbow_y_link, CAM_OFF_X +0.040  (UNDERSIDE of the wrist)
+         then      shoulder_y_link, on top of the 3rd joint
+         then      elbow_y_link, TOP of the wrist
+         now       wrist_rot_link (2026-08-15), same bracket re-bolted
+
+       WHY NOT THE SHOULDER. On shoulder_y_link only THREE joints moved the
+       camera, which made the IBVS image task exactly determined: three
+       features (u, v, r) against three joints, with no null space left to
+       steer the posture. MEASURED - the servo nulled the image error by
+       driving base_y and elbow_y onto their limits, and the open-loop advance
+       then failed with "stalled 0.041 m short (joint limit)". Distal of the
+       elbow the task is redundant again and camera to jaw is RIGID.
+
+       TOP IS NEGATIVE LOCAL x, not +z. The link's +z is the TOOL AXIS, which
+       the optical axis must point along; offsetting along +z would push the
+       camera down the approach vector. Recorded in D-28.
+
+       ORIENTATION. camera_link +x is the viewing direction, and rpy
+       (0, -PI/2, 0) maps it onto the parent's local +z, the tool axis - so
+       the camera looks straight down the approach direction. CAM_PITCH is kept
+       at exactly -PI/2 for that reason; it is not a free trim here.
+
+       camera_link's origin is the CENTRE OF THE FRONT FACE, x out of the
+       glass; the housing extends G305_BOX_X behind it.
+
+       THESE MOUNT NUMBERS ARE A BRACKET ESTIMATE - MEASURE YOURS. On the real
+       arm this block is what a bench measurement replaces, and moving the
+       camera also invalidates config/table_calib.json - re-collect it. -->
+  <xacro:include filename="$(find potato_arm_description)/urdf/gemini305.xacro"/>
+
+  <!-- Camera mount, on wrist_rot_link (the 5th servo's link) since 2026-08-15.
+       Mirrored in visual_servo_core/config/hand_eye.yaml, which is what the
+       RUNTIME reads; test_camera_mount.py asserts the two still agree. -->
+  <!-- CAM_OFF_X: NEGATIVE = top. wrist_rot_link's upper face is -0.030, the
+       bracket fills the next 10 mm, and the housing HEIGHT (camera z, which
+       rpy maps onto wrist -x) centres half a height beyond that:
+       -0.030 - 0.010 - 0.042/2 = -0.061. It was -0.055 for a 30 mm housing.
+       test_camera_mount asserts the 10 mm clearance this encodes. D-55. -->
+  <xacro:property name="CAM_OFF_X" value="-0.061"/>
+  <xacro:property name="CAM_OFF_Y" value="0.0"/>
+  <xacro:property name="CAM_OFF_Z" value="0.015"/>  <!-- along the tool axis -->
+  <xacro:property name="CAM_PITCH" value="-1.5707963267948966"/> <!-- -PI/2: camera +x onto the tool axis -->
+
+  <!-- The housing, DERIVED from config/gemini305.yaml (x optical depth, y
+       width = the stereo axis, z height = the clearance axis). Kept as named
+       properties so the bracket reasoning below reads the same, and so
+       test_camera_mount can check they are derived rather than restated. -->
+  <xacro:property name="CAM_BOX_X" value="${G305_BOX_X}"/>
+  <xacro:property name="CAM_BOX_Y" value="${G305_BOX_Y}"/>
+  <xacro:property name="CAM_BOX_Z" value="${G305_BOX_Z}"/>
+  <xacro:property name="CAM_MASS"  value="${G305_MASS}"/>
+
+  <!-- THE BRACKET, new in Phase 1. The wrist body's upper face is at
+       x = -0.030 and CAM_OFF_X puts the housing's lower face at x = -0.040,
+       so a 10 mm plate spans the gap exactly and the camera is not bolted
+       straight onto the wrist link. -->
+  <xacro:property name="MOUNT_BOX_X" value="0.010"/> <!-- the 10 mm standoff -->
+  <xacro:property name="MOUNT_BOX_Y" value="0.040"/>
+  <xacro:property name="MOUNT_BOX_Z" value="0.030"/>
+  <xacro:property name="MOUNT_MASS"  value="0.0324"/> <!-- 6061 Al, 2700 kg/m^3 x 1.2e-5 m^3 -->
+  <!-- Bracket centre: midway across the 10 mm gap, at the camera's own z. -->
+  <xacro:property name="MOUNT_OFF_X" value="-0.035"/>
+
+  <xacro:property name="MESH_ROOT" value="package://potato_arm_description/meshes"/>
+
+  <material name="potato_arm_grey"><color rgba="0.55 0.55 0.58 1.0"/></material>
+  <material name="potato_arm_dark"><color rgba="0.20 0.20 0.22 1.0"/></material>
+  <material name="potato_arm_orange"><color rgba="0.90 0.45 0.10 1.0"/></material>
+  <material name="potato_arm_magenta"><color rgba="0.85 0.10 0.75 1.0"/></material>
+  
+  <!-- KDL cannot represent a root link that carries an inertial, so
+       robot_state_publisher warned about it on every single launch. The
+       workaround it names is a dummy parent: base_mount has no inertial and
+       becomes the KDL root, leaving base_link free to keep its mass.
+       The fixed joint below is exact identity, so base_link's pose is
+       unchanged. That matters: base_link is the frame arm_kin.py,
+       table_calib.json and every table coordinate in this workspace are
+       measured in. Nothing downstream moves. -->
+  <link name="base_mount"/>
+  <joint name="base_mount_to_base_link" type="fixed">
+    <parent link="base_mount"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <!-- base_link: the arm's mounting origin, at the CENTRE OF THE YAW AXIS
+       on the base plate top. x forward, y left, z up: the same frame
+       arm_kin.py / table_calib.py measure "x forward from the base axis,
+       y to the left" in. Mesh: fixed base structure up to the turret. -->
+  <link name="base_link">
+    <visual>
+      <geometry><mesh filename="${MESH_ROOT}/base_link.stl"/></geometry>
+      <material name="potato_arm_dark"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.0275" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.058" length="0.055"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.4"/>
+      <origin xyz="0 0 0.03"/>
+      <inertia ixx="0.001" ixy="0" ixz="0" iyy="0.001" iyz="0" izz="0.001"/>
+    </inertial>
+  </link>
+
+  <!-- joint base_z: yaw. AXES[0]=[0,0,1] in arm_kin.py. Channel CH_BASE_Z.
+       Mesh on the child: the rotating turret + shoulder servo block. -->
+  <joint name="base_z" type="revolute">
+    <parent link="base_link"/>
+    <child link="base_z_link"/>
+    <origin xyz="0 0 ${PIVOT_Z}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <!-- ticks -10..500 -> -127.9..+113.7 deg through arm_ticks motor 0. -->
+    <limit lower="-2.2321" upper="1.9841" velocity="1.5" effort="5.0"/>
+    <dynamics damping="${JOINT_DAMPING}" friction="${JOINT_FRICTION}"/>
+  </joint>
+  <link name="base_z_link">
+    <visual>
+      <geometry><mesh filename="${MESH_ROOT}/base_z_link.stl"/></geometry>
+      <material name="potato_arm_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0.01 0 -0.01" rpy="0 0 0"/>
+      <geometry><box size="0.075 0.06 0.075"/></geometry>
+    </collision>
+    <inertial><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
+  </link>
+
+  <!-- joint base_y: pitch (arm_kin.py calls this joint "base_x"; the
+       wire/firmware name is base_y, which this file uses throughout so it
+       matches pick_and_place_server.ino's query parameters directly).
+       CAD: this axis is 0.0098 m IN FRONT of the yaw axis, not coaxial
+       with it as the old model assumed. Channel CH_BASE_Y. -->
+  <joint name="base_y" type="revolute">
+    <parent link="base_z_link"/>
+    <child link="base_y_link"/>
+    <origin xyz="${SHOULDER_X} 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <!-- ticks 100..400 -> -180..0 deg through the (still uncalibrated)
+         hand-fit map; the planner's own bound stays at -135 deg. -->
+    <limit lower="${-PI}" upper="0" velocity="1.5" effort="5.0"/>
+    <dynamics damping="${JOINT_DAMPING}" friction="${JOINT_FRICTION}"/>
+  </joint>
+  <link name="base_y_link">
+    <visual>
+      <geometry><mesh filename="${MESH_ROOT}/base_y_link.stl"/></geometry>
+      <material name="potato_arm_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="${L1/2} 0 0" rpy="0 ${PI/2} 0"/>
+      <geometry><cylinder radius="0.022" length="${L1}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.08"/>
+      <origin xyz="${L1/2} 0 0"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+    </inertial>
+  </link>
+
+  <!-- joint shoulder_y: pitch (arm_kin.py "shoulder_x"). Link of length
+       L1 = 0.1005 m ends here. Channel CH_SHOULDER_Y. -->
+  <joint name="shoulder_y" type="revolute">
+    <parent link="base_y_link"/>
+    <child link="shoulder_y_link"/>
+    <origin xyz="${L1} 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <!-- ticks 400..120 -> 0..168 deg through arm_ticks motor 2. -->
+    <limit lower="0" upper="2.9322" velocity="1.5" effort="5.0"/>
+    <dynamics damping="${JOINT_DAMPING}" friction="${JOINT_FRICTION}"/>
+  </joint>
+  <link name="shoulder_y_link">
+    <visual>
+      <geometry><mesh filename="${MESH_ROOT}/shoulder_y_link.stl"/></geometry>
+      <material name="potato_arm_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="${L2/2} 0 0" rpy="0 ${PI/2} 0"/>
+      <geometry><cylinder radius="0.022" length="${L2}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.07"/>
+      <origin xyz="${L2/2} 0 0"/>
+      <inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+    </inertial>
+  </link>
+
+  <!-- joint elbow_y: WRIST PITCH, not a fourth link. Link of length
+       L2 = 0.1262 m ends here; this joint's own rotation happens after that
+       translation (see arm_kin.jacob_wrist docstring: "column 4 has a zero
+       linear part"), so it only reorients the tool, it does not move the
+       wrist origin. Channel CH_ELBOW_Y. -->
+  <joint name="elbow_y" type="revolute">
+    <parent link="shoulder_y_link"/>
+    <child link="elbow_y_link"/>
+    <origin xyz="${L2} 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <!-- ticks 540..120 -> -85.5..+103.5 deg through arm_ticks.wrist_pitch_rad
+         (WRIST_CENTRE_TICK=350). The planner keeps the tighter +/-90 deg. -->
+    <limit lower="-1.4923" upper="1.8064" velocity="1.5" effort="5.0"/>
+    <dynamics damping="${JOINT_DAMPING}" friction="${JOINT_FRICTION}"/>
+  </joint>
+  <link name="elbow_y_link">
+    <visual>
+      <geometry><mesh filename="${MESH_ROOT}/elbow_y_link.stl"/></geometry>
+      <material name="potato_arm_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="-0.008 0 0.027" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.06 0.07"/></geometry>
+    </collision>
+    <inertial><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial>
+  </link>
+
+  <!-- joint wrist_rot: roll about the tool (approach) axis, local Z of
+       elbow_y_link (arm_kin.tool_axis returns R @ [0,0,1]). Separate
+       PCA9685 channel from elbow_y. CAD: the roll axis does NOT pass
+       through the wrist pivot - it is offset (-0.0129, 0, +0.0154) m in
+       this frame; arm_kin.py carries the same offset as GRIPPER_CX.
+       Range (-58.5, +67.5 deg) comes from the real, bench-verified tick
+       window (120-400, neutral 250) cross-confirmed from esp32_firmware/
+       robot_arm_controller/robot_arm_controller.ino's SERVO_LIMITS. The
+       gearing SIGN is still not independently confirmed; if the wrist
+       turns the wrong way, flip WRIST_ROT_TICKS_PER_DEG in arm_ticks.py. -->
+  <joint name="wrist_rot" type="revolute">
+    <parent link="elbow_y_link"/>
+    <child link="wrist_rot_link"/>
+    <origin xyz="${ROLL_OFF_X} 0 ${ROLL_OFF_Z}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1.021" upper="1.178" velocity="2.0" effort="2.0"/>
+    <dynamics damping="${WRIST_DAMPING}" friction="${WRIST_FRICTION}"/>
+  </joint>
+  <!-- wrist_rot_link mesh: roll output + claw body, claw drive servo and
+       (fixed, half-open) fingers, all from the CAD. The prismatic finger
+       boxes below still animate the commanded gripper state on top. -->
+  <link name="wrist_rot_link">
+    <visual>
+      <geometry><mesh filename="${MESH_ROOT}/wrist_rot_link.stl"/></geometry>
+      <material name="potato_arm_dark"/>
+    </visual>
+    <!-- COLLISION IS THE WRIST BODY ONLY, AND MUST STOP AT THE FINGER ROOT.
+         The visual mesh above includes the CAD's own fixed, half-open claw,
+         and this box used to be sized to the whole mesh: 0.17 long, i.e.
+         20.4 mm PAST jaw_center_link, and 0.09 wide against a 54 mm open jaw
+         gap. The prismatic pads were therefore buried inside a solid block
+         and the gripper could not close on anything - a fruit hit the wrist
+         and was shoved along in front of it.
+
+         MEASURED in the sim: with a 40 mm fruit centred on the tool axis, the
+         gripper made contact at a 41 mm gap (predicted 20.4 + 20 = 40.4 mm)
+         and from there the fruit's distance to the jaw stayed pinned at
+         40.5 mm while the arm drove 28 mm further forward - it was being
+         pushed, never enclosed. Every "grasp" was the fruit skidding ahead of
+         the wrist, which is why the retreat dragged it only ~35 mm.
+
+         Slicing wrist_rot_link.stl along z shows where the body really ends:
+         the cross-section is 43-50 x 75-80 mm through z 0.075..0.1125 (the
+         claw drive servo), narrows to 17 x 38 mm by 0.1250, and is down to
+         11-17 x 20 mm from 0.1375 out to the 0.1745 fingertips - that last
+         stretch is the claw, which the prismatic finger links already model.
+         So the body ends at the finger root, JAW_CENTER_Z - FINGER_LEN/2. -->
+    <collision>
+      <origin xyz="0 0 ${WRIST_BODY_LEN/2}" rpy="0 0 0"/>
+      <geometry><box size="0.06 0.09 ${WRIST_BODY_LEN}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="0.09"/>
+      <origin xyz="0 0 0.08"/>
+      <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-5"/>
+    </inertial>
+  </link>
+
+  <!-- ========================================================================
+     GRIPPER SELECTION
+     ======================================================================== -->
+    <xacro:if value="${'$(arg gripper_type)' == 'simple'}">
+      <!-- Simple gripper (original prismatic fingers) -->
+      <!-- Gripper: jaw centre sits JAW_CENTER_Z = 0.150 m along the roll axis
+           (~0.165 m along the tool from the wrist pivot - the CAD number that
+           replaces the old, badly short 0.050 m): this is arm_kin.
+           jaw_position(), the point that must land on the potato, not the
+           wrist. Two mimicked prismatic fingers open/close symmetrically about
+           it up to GRIPPER_MAX_OPEN total span. Channel CH_GRIPPER. -->
+      <!-- jaw_center_link CARRIES MASS since the wrist load cell was added.
+
+           It used to be a massless frame, which was correct while it was a pure
+           kinematic reference: sdformat folded it into wrist_rot_link and no
+           dynamic body ever existed. The load cell needs the joint PRESERVED
+           (potato_arm_gazebo.xacro explains why), which makes this a real
+           dynamic link - and a zero-mass dynamic link is exactly the instability
+           the development notes and the JOINT DAMPING block above record: DART cannot
+           integrate a body with no inertia and the simulation goes to NaN.
+
+           0.030 kg is the load cell itself, and it is a real part of the tool the
+           arm already carries on the bench, not a modelling fudge. The inertia is
+           a 30 mm x 30 mm x 12 mm block of that mass, which is the sensor body's
+           own scale: I = m(a^2+b^2)/12 gives ~4.5e-6 about the transverse axes.
+           source: TODO-CITE. It sits an order of magnitude ABOVE the finger links
+           (1e-6) that already run stably, so it does not tighten the damping
+           stability limit those are checked against. -->
+      <link name="jaw_center_link">
+        <inertial>
+          <mass value="0.030"/>
+          <origin xyz="0 0 0"/>
+          <inertia ixx="4.5e-6" ixy="0" ixz="0" iyy="4.5e-6" iyz="0" izz="4.5e-6"/>
+        </inertial>
+      </link>
+      <joint name="jaw_center_fixed" type="fixed">
+        <parent link="wrist_rot_link"/>
+        <child link="jaw_center_link"/>
+        <origin xyz="0 0 ${JAW_CENTER_Z}" rpy="0 0 0"/>
+      </joint>
+
+      <link name="left_finger_link">
+        <visual>
+          <origin xyz="0 0 ${FINGER_LEN/2}" rpy="0 0 0"/>
+          <geometry><box size="0.008 0.006 ${FINGER_LEN}"/></geometry>
+          <material name="potato_arm_magenta"/>
+        </visual>
+        <collision>
+          <origin xyz="0 0 ${FINGER_LEN/2}" rpy="0 0 0"/>
+          <geometry><box size="0.008 0.006 ${FINGER_LEN}"/></geometry>
+        </collision>
+        <inertial><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+      </link>
+      <joint name="gripper" type="prismatic">
+        <parent link="jaw_center_link"/>
+        <child link="left_finger_link"/>
+        <origin xyz="0 0 ${-FINGER_LEN/2}" rpy="0 0 0"/>
+        <axis xyz="0 1 0"/>
+        <limit lower="${-$(arg grip_stop_margin)}"
+               upper="${GRIPPER_MAX_OPEN/2 + $(arg grip_stop_margin)}"
+               velocity="0.2" effort="${GRIP_FORCE_MAX_N}"/>
+        <dynamics damping="${GRIP_DAMPING}" friction="${GRIP_FRICTION}"/>
+      </joint>
+
+      <link name="right_finger_link">
+        <visual>
+          <origin xyz="0 0 ${FINGER_LEN/2}" rpy="0 0 0"/>
+          <geometry><box size="0.008 0.006 ${FINGER_LEN}"/></geometry>
+          <material name="potato_arm_magenta"/>
+        </visual>
+        <collision>
+          <origin xyz="0 0 ${FINGER_LEN/2}" rpy="0 0 0"/>
+          <geometry><box size="0.008 0.006 ${FINGER_LEN}"/></geometry>
+        </collision>
+        <inertial><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+      </link>
+      <joint name="gripper_mimic" type="prismatic">
+        <parent link="jaw_center_link"/>
+        <child link="right_finger_link"/>
+        <origin xyz="0 0 ${-FINGER_LEN/2}" rpy="0 0 0"/>
+        <axis xyz="0 -1 0"/>
+        <limit lower="${-$(arg grip_stop_margin)}"
+               upper="${GRIPPER_MAX_OPEN/2 + $(arg grip_stop_margin)}"
+               velocity="0.2" effort="${GRIP_FORCE_MAX_N}"/>
+        <dynamics damping="${GRIP_DAMPING}" friction="${GRIP_FRICTION}"/>
+        <!-- Dropped when use_mimic:=false (Gazebo); see the switches block. -->
+        <xacro:if value="$(arg use_mimic)">
+          <mimic joint="gripper" multiplier="1.0" offset="0.0"/>
+        </xacro:if>
+      </joint>
+    </xacro:if>
+
+    <xacro:if value="${'$(arg gripper_type)' == 'minsight'}">
+      <!-- Minsight slide gripper (parallel sliding tactile gripper) -->
+      <xacro:include filename="$(find potato_arm_description)/urdf/minsight_gripper_integration.urdf.xacro"/>
+      <xacro:minsight_gripper prefix="minsight_" parent="wrist_rot_link" use_gazebo="$(arg use_gazebo)">
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </xacro:minsight_gripper>
+    </xacro:if>
+
+    <xacro:property name="gripper_type_valid" value="${'$(arg gripper_type)' == 'simple' or '$(arg gripper_type)' == 'minsight'}"/>
+    <xacro:if value="${not gripper_type_valid}">
+      <xacro:property name="invalid_gripper_type" lazy_eval="false"
+                      value="${xacro.fatal('Unknown gripper_type: $(arg gripper_type). Use simple or minsight.')}"/>
+    </xacro:if>
+
+  <!-- EYE-IN-HAND camera: Orbbec Gemini 305, on the bracket at the 5th joint
+       (wrist_rot). Its optical axes look along the tool axis, at the
+       workspace the gripper approaches; its 18 mm stereo axis lies across the
+       wrist (camera_link y = the parent's y).
+
+       Consequence for perception: the pixel->table homography in
+       table_calib.json is only valid for ONE camera pose. With the camera
+       on the arm that means ONE arm pose: recalibrate table_calib_node.py
+       with the arm parked at the capture pose (grasp_orchestrator's
+       q_park), and only trust detections captured while parked there.
+       CAM_OFF_* above are a bracket estimate - MEASURE yours.
+
+       FRAMES. camera_optical_frame is kept as the single frame the monocular
+       pipeline publishes in, at the front-face CENTRE. The stereo frames
+       camera_left/right_optical_frame sit at +/- baseline/2 and come from
+       gemini305_optical_frames. The 305's colour stream IS its left imager
+       and its depth is registered to it, so colour, depth and point clouds
+       belong in camera_left_optical_frame, not the centre one.
+
+       VISUAL. The vendor mesh once gemini305.yaml names one; until then the
+       housing box, a PLACEHOLDER of the published 42 x 42 x 23 mm size. -->
+  <xacro:gemini305_housing link="camera_link" material="potato_arm_dark"/>
+  <joint name="camera_mount_joint" type="fixed">
+    <!-- ON THE 5th SERVO'S LINK (2026-08-15). Was elbow_y_link, the 4th.
+         wrist_rot_link is the most distal link a RIGID mount is possible on:
+         everything past it is the gripper, whose fingers move.
+
+         THE KINEMATIC CONSEQUENCE. wrist_rot now sits BETWEEN the base and the
+         camera, so q5 moves the camera and the camera Jacobian is 6x5, not the
+         6x4 it was on the elbow. wrist_rot is also the grasp-roll joint, so a
+         roll command also moves the image - but only in proportion to how far
+         off the tool axis the target already is (0 px on-axis, and linear in
+         both that error and the eye's offset from the axis), because the tool
+         axis IS the roll axis and
+         the camera's own rotation cancels the on-axis term. It shrinks to
+         nothing as the servo converges. Cancelled feed-forward anyway in
+         vs_common.roll_image_disturbance(); full table in
+         config/hand_eye.yaml.
+
+         camera_link x is the viewing direction: CAM_PITCH = -PI/2 puts it on
+         wrist_rot_link's local +z, which is the tool axis. That mapping is
+         UNCHANGED by the move, because wrist_rot rotates about z and z is the
+         one direction its rotation leaves invariant.
+
+         The same bracket, re-bolted. It leaves 10 mm of clearance against
+         wrist_rot_link's 0.06-wide body instead of the 2 mm it had against
+         the elbow; CAM_OFF_X moves with the housing height to keep it (D-55).
+
+         THE MOUNT IS NO LONGER ONE JOINT (2026-08-24, Phase 1). It is
+         wrist_rot_link -> camera_mount_link -> camera_link, an explicit
+         bracket with real visual, collision and inertial properties instead
+         of the camera being bolted to the wrist link directly.
+
+         The two joints COMPOSE to the single mount transform the control laws
+         use (hand_eye.yaml), which test_camera_mount asserts.
+
+             camera_mount_joint   (MOUNT_OFF_X, 0, CAM_OFF_Z)  rpy 0 0 0
+             camera_attach_joint  (CAM_OFF_X - MOUNT_OFF_X, 0, 0)  rpy 0 CAM_PITCH 0
+             . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+             composed             (CAM_OFF_X, 0, CAM_OFF_Z)  rpy 0 CAM_PITCH 0
+
+         The rotation lives entirely on the SECOND joint, so camera_mount_link
+         shares wrist_rot_link's axes and its box dimensions can be read
+         straight off the wrist's own frame without mental gymnastics.
+
+         "ON TOP OF" IS -x HERE, NOT +z, AND THE UPGRADE SPEC ASKS FOR +z.
+         Recorded as a deviation in D-28 rather than taken silently:
+         wrist_rot_link's +z IS THE TOOL AXIS, which the same spec requires
+         the optical axis to point along. Offsetting the bracket along +z
+         would push the camera down the approach vector toward the fruit, not
+         up off the wrist. Top is negative x, which is what a negative
+         CAM_OFF_X has always meant and what the 10 mm clearance is measured
+         against. -->
+    <parent link="wrist_rot_link"/>
+    <child link="camera_mount_link"/>
+    <origin xyz="${MOUNT_OFF_X} ${CAM_OFF_Y} ${CAM_OFF_Z}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- The bracket itself. The wrist body's upper face is at x = -0.030 (its
+       collision box is 0.06 x 0.09 centred on the tool axis) and the
+       housing's lower face is at x = CAM_OFF_X + CAM_BOX_Z/2 = -0.040,
+       because rpy (0, -PI/2, 0) maps camera +z onto wrist -x. So a 10 mm
+       plate centred at MOUNT_OFF_X = -0.035 fills the gap exactly, touching
+       both. Mass is 6061 aluminium at the plate's real volume, not a guess:
+       2700 kg/m^3 x (0.010 x 0.040 x 0.030) = 0.0324 kg. -->
+  <link name="camera_mount_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${MOUNT_BOX_X} ${MOUNT_BOX_Y} ${MOUNT_BOX_Z}"/></geometry>
+      <material name="potato_arm_grey"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><box size="${MOUNT_BOX_X} ${MOUNT_BOX_Y} ${MOUNT_BOX_Z}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${MOUNT_MASS}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${MOUNT_MASS/12*(MOUNT_BOX_Y*MOUNT_BOX_Y + MOUNT_BOX_Z*MOUNT_BOX_Z)}" ixy="0" ixz="0"
+               iyy="${MOUNT_MASS/12*(MOUNT_BOX_X*MOUNT_BOX_X + MOUNT_BOX_Z*MOUNT_BOX_Z)}" iyz="0"
+               izz="${MOUNT_MASS/12*(MOUNT_BOX_X*MOUNT_BOX_X + MOUNT_BOX_Y*MOUNT_BOX_Y)}"/>
+    </inertial>
+  </link>
+
+  <!-- Bracket -> camera. Carries the WHOLE rotation, and the remainder of the
+       translation along -x. -->
+  <joint name="camera_attach_joint" type="fixed">
+    <parent link="camera_mount_link"/>
+    <child link="camera_link"/>
+    <origin xyz="${CAM_OFF_X - MOUNT_OFF_X} 0 0" rpy="0 ${CAM_PITCH} 0"/>
+  </joint>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <!-- REP-103: optical frame is z-forward, x-right, y-down -->
+    <origin xyz="0 0 0" rpy="${-PI/2} 0 ${-PI/2}"/>
+  </joint>
+  <!-- Left (colour + depth) and right imager frames, from the spec baseline. -->
+  <xacro:gemini305_optical_frames housing="camera_link"
+                                  left="camera_left_optical_frame"
+                                  right="camera_right_optical_frame"/>
+
+  <!-- Table surface. Purely visual, to sanity check reach in RViz.
+       table_link is now COINCIDENT WITH base_link (identity mount): the
+       arm STANDS ON the table, so the tabletop is the z=0 plane of the
+       base frame and table coordinates ARE base-frame coordinates. The
+       old z=0.177 mount modeled the OTHER (mod_ful.py / potato_vs_grab)
+       pipeline's convention, where 0.177 was baked into a different
+       coordinate chain; do not resurrect it here without also changing
+       surface_z in the perception config to match. The top of the visual
+       box below sits exactly at z=0, extending forward over the reach
+       (L1+L2+tool ~ 0.39 m). -->
+  <xacro:if value="$(arg use_table)">
+    <link name="table_link">
+      <visual>
+        <origin xyz="0.12 0 -0.0015" rpy="0 0 0"/>
+        <geometry><box size="0.60 0.50 0.003"/></geometry>
+        <material name="potato_arm_grey"/>
+      </visual>
+    </link>
+    <joint name="table_mount" type="fixed">
+      <parent link="base_link"/>
+      <child link="table_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:if>
+
+</robot>

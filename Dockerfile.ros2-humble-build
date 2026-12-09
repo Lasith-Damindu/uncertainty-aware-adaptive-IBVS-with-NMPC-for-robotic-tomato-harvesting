@@ -1,0 +1,20 @@
+# Dependency image; equivalent to Dockerfile.ros2-humble --target dependencies.
+# Provisioning and validation are shared in docker/.
+ARG BASE_IMAGE=ros:humble-ros-base-jammy
+FROM ${BASE_IMAGE} AS dependencies
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG INSTALL_SYSTEM_DEPS=1
+COPY docker/ /opt/tomato-docker/
+RUN case "$INSTALL_SYSTEM_DEPS" in \
+      1) bash /opt/tomato-docker/install_dependencies.sh ;; \
+      0) ;; \
+      *) echo "INSTALL_SYSTEM_DEPS must be 0 or 1" >&2; exit 1 ;; \
+    esac \
+    && source /opt/tomato-docker/ros_setup.sh \
+    && python3 /opt/tomato-docker/verify_dependencies.py
+ENV TOMATO_WS=/opt/tomato_ws \
+    GZ_VERSION=fortress \
+    IGNITION_VERSION=fortress
+WORKDIR /opt/tomato_ws
+ENTRYPOINT ["/bin/bash", "/opt/tomato-docker/entrypoint.sh"]
+CMD ["/bin/bash"]

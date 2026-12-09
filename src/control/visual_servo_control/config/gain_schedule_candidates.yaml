@@ -1,0 +1,26 @@
+# Gain-schedule candidates for the servo laws (readiness T3.3).
+#
+# The live schedule is NOT restated here: it is params.py's declared defaults
+# (lambda_0, lambda_inf, lambda_dot_0, step_frac), and a copy here would be one
+# more transcribed constant. Each candidate lists only what it changes.
+#
+# Use one by passing its values as launch arguments, e.g.
+#   ros2 launch potato_arm_bringup pick_place.launch.py servo_lambda_inf:=2.0
+# A candidate is NOT the default until a study says so (master prompt T3.3).
+candidates:
+  lambda_inf_2:
+    lambda_inf: 2.0
+    source: >-
+      Report Table XII (kinematic model, hybrid law, 20 paired trials): under
+      5 mm/s drift lambda_inf 2.0 converged in 100 % of trials in 2.5 s with
+      1.4 mm lateral error, against 65 %, 4.9 s and 3.1 mm at the live value.
+      Kinematic model only: no joint dynamics, frame latency or occlusion.
+    risk: >-
+      Report IX-C: Gazebo control intervals of 0.08-0.25 s may not tolerate
+      it. Validate in the E1 gain sweep before any Gazebo campaign uses it.
+# The E1 gain sweep grid (report Table XII axes; damping had no measurable
+# effect there and is kept for completeness).
+sweep:
+  lambda_inf: [0.5, 1.0, 2.0]
+  step_frac: [0.2, 0.4, 0.8]
+  damping: [0.02, 0.06, 0.15]

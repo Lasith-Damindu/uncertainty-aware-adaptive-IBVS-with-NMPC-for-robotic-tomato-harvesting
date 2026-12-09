@@ -1,0 +1,62 @@
+# =============================================================================
+# controllers_potato_arm_mobile.yaml -- ros2_control configuration for the
+# mobile potato arm (arm + holonomic plate).
+#
+# This merges controllers_potato_arm.yaml + plate_controllers.yaml.
+# Both controller sets share ONE controller_manager and ONE
+# joint_state_broadcaster.
+# =============================================================================
+
+controller_manager:
+  ros__parameters:
+    update_rate: 500  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+    gripper_controller:
+      type: position_controllers/JointGroupPositionController
+
+    plate_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+arm_velocity_controller:
+  ros__parameters:
+    joints:
+      - base_z
+      - base_y
+      - shoulder_y
+      - elbow_y
+      - wrist_rot
+
+gripper_controller:
+  ros__parameters:
+    joints:
+      - gripper
+      - gripper_mimic
+
+plate_velocity_controller:
+  ros__parameters:
+    joints:
+      - plate_x
+      - plate_y
+      - plate_yaw
+
+# ---------------------------------------------------------------------------
+# ACTUATION MODEL: kinematic_velocity (same as arm)
+# ---------------------------------------------------------------------------
+# ign_ros2_control's IgnitionSystem writes velocity commands directly to the
+# joint's velocity command in the physics engine. The joint tracks the
+# commanded rate instantly and the URDF's <limit effort> is NOT enforced.
+# This is the same kinematic_velocity model as the arm -- documented in
+# ua_ibvs_sim/config/controllers.yaml.
+#
+# To close this gap, per-joint PID parameters would need to be added to the
+# <command_interface name="velocity"> blocks in mobile_plate.xacro, and the
+# sweep re-run. Until then, every result must carry
+#     actuation_model: kinematic_velocity
+# and no constraint-satisfaction claim may be made against it.
+# ---------------------------------------------------------------------------

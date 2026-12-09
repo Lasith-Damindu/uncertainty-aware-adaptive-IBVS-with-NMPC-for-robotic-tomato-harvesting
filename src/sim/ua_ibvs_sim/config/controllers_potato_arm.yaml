@@ -1,0 +1,97 @@
+# ros_control configuration for arm:=potato_arm.
+#
+# Same contract as controllers.yaml — a VELOCITY interface on the servo chain,
+# because IBVS and the NMPC both emit joint velocities and a position
+# controller would put an extra, undocumented integrator inside the plant,
+# quietly changing the closed-loop order and invalidating any stability
+# argument made from MATH_SPEC Part 3.2.
+#
+# FIVE joints, not six. This arm is base_z, base_y, shoulder_y, elbow_y,
+# wrist_rot plus a 1-DOF parallel gripper; all five move the camera, none of
+# them is redundant, so u is in R^5 and W(q) of Eq. (11) is 2N x 5. The
+# controller must read its joint list FROM HERE and never assume 6 — see
+# DESIGN_DECISIONS D-16.
+#
+# The controller NAME is deliberately identical to the 6R stand-in's, so
+# /arm_velocity_controller/command stays the one command topic in the README's
+# topic table across both arms. Only the width of the Float64MultiArray
+# changes, and a controller that hardcodes six entries will be rejected by
+# JointGroupVelocityController rather than silently dropping a joint.
+
+# PORTED TO ros2_control (docs/migration/ROS2_PORT.md M-13, M-27):
+#   joint_state_controller/JointStateController
+#       -> joint_state_broadcaster/JointStateBroadcaster   (renamed upstream)
+#   velocity_controllers/JointGroupVelocityController        (unchanged)
+#   position_controllers/JointGroupPositionController        (unchanged)
+# update_rate replaces each controller's own publish_rate, and matches
+# real_time_update_rate in worlds/ibvs_bench.world -- the same clock.
+
+controller_manager:
+  ros__parameters:
+    update_rate: 500  # Hz
+
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
+    arm_velocity_controller:
+      type: velocity_controllers/JointGroupVelocityController
+
+    gripper_controller:
+      type: position_controllers/JointGroupPositionController
+
+arm_velocity_controller:
+  ros__parameters:
+    joints:
+      - base_z
+      - base_y
+      - shoulder_y
+      - elbow_y
+      - wrist_rot
+
+gripper_controller:
+  ros__parameters:
+    joints:
+      - gripper
+      - gripper_mimic
+
+# ---------------------------------------------------------------------------
+# THE ROS 1 PID BLOCK BELOW IS RETAINED AS THE MEASUREMENT RECORD, AND IS INERT.
+# ---------------------------------------------------------------------------
+# gazebo_ros_control read these; ign_ros2_control does not, and nothing else
+# does either -- so the gains are NOT in force. The arm therefore still runs on
+# the kinematic velocity path described in controllers.yaml, and every result
+# must carry actuation_model: kinematic_velocity.
+#
+# It is kept rather than deleted because it is the only place the sweep that
+# produced these numbers is written down, and closing that gap under Fortress
+# means re-running it against this engine, not transcribing it.
+#
+# gazebo_ros_control:
+#   pid_gains:
+#     # --- arm joints: velocity interface. P stays an order of magnitude below
+#     # the I/dt stability ceiling (see the sweep above); i_clamp is raised to the
+#     # joint's URDF effort limit so the INTEGRAL, not P, carries the gravity
+#     # load. That split is what lets the arm hold a pose without P having to be
+#     # large enough to diverge: at zero commanded velocity a sagging joint has a
+#     # nonzero velocity error, the integral accumulates against it, and the
+#     # accumulated term remains as holding torque once the joint stops.
+#     base_z:     {p: 0.15, i: 0.50, d: 0.0, i_clamp: 5.0, antiwindup: true}
+#     base_y:     {p: 0.15, i: 0.50, d: 0.0, i_clamp: 5.0, antiwindup: true}
+#     shoulder_y: {p: 0.15, i: 0.50, d: 0.0, i_clamp: 5.0, antiwindup: true}
+#     elbow_y:    {p: 0.15, i: 0.50, d: 0.0, i_clamp: 5.0, antiwindup: true}
+#     wrist_rot:  {p: 0.05, i: 0.20, d: 0.0, i_clamp: 2.0, antiwindup: true}
+#     #
+#     # --- gripper: POSITION interface, gains REQUIRED and therefore ACTIVE.
+#     # These are not optional the way the arm gains are. For a position joint,
+#     # DefaultRobotHWSim with NO gains calls SetPosition, which TELEPORTS the
+#     # joint every step: a finger teleported into the fruit does not squeeze it,
+#     # it passes through or ejects it, and no grasp is possible at all.
+#     # The gripper is a POSITION joint. Its gains follow potato_arm_sim's
+#     # measured values exactly: pinch force is P*(rest - command) = 800*0.007 =
+#     # 5.6 N under the URDF's 10 N cap, i = 0 because a grasping finger is
+#     # blocked by design and an integrator would delete the very steady-state
+#     # error that IS the pinch force, and d = 8.0 = 1.41x critical for a
+#     # 0.01 kg finger at P = 800 (at d = 3.0 the pad chattered at 45 Hz and the
+#     # fruit slid 8 mm through it).
+#     gripper:       {p: 800.0, i: 0.0, d: 8.0, i_clamp: 0.0}
+#     gripper_mimic: {p: 800.0, i: 0.0, d: 8.0, i_clamp: 0.0}

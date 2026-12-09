@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>tomato_plantation_description</name>
+  <version>0.2.0</version>
+  <description>
+    Greenhouse tomato plantation description with biophysically-parameterised
+    deformable fruit. Ten cultivars, six USDA ripeness stages, procedural
+    canopy architecture, and a mass-spring shell whose stiffness is derived
+    from measured tissue moduli rather than tuned by hand.
+
+    ROS 2 Humble + Gazebo Fortress, built with ament_cmake.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD-3-Clause</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>urdf</exec_depend>
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher_gui</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>ros_gz_sim</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

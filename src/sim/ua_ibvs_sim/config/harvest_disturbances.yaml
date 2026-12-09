@@ -1,0 +1,41 @@
+# Seeded disturbances for the greenhouse pick-and-place (readiness T4.2).
+#
+# OFF in the nominal condition: harvest_disturbances is started only with
+# pick_place.launch.py disturbances:=true, and each stream below has its own
+# `enabled`. Every random draw comes from the episode seed (pick_place `seed`)
+# through one stream per disturbance, so a (seed, this file) pair reproduces
+# the same disturbance trajectory for every controller arm of a paired study.
+# Event times are Poisson; the whole schedule is drawn at start and logged.
+#
+# Values below are the DISTURBANCE CONDITION's, not measurements of a real
+# greenhouse unless a source says so.
+
+wind:
+  enabled: true
+  # Air speed as an Ornstein-Uhlenbeck process per horizontal axis,
+  #   dv = -(v / tau) dt + sigma_v sqrt(2 / tau) dW,
+  # turned into drag on each fruit: F = 0.5 rho Cd A |v| v, A = pi R^2.
+  # MEASURED greenhouse air speeds are low; at 0.5 m/s the drag on a 55 mm fruit
+  # is ~2e-4 N, sub-millimetre sway on its ~6 N/m pedicel. That is reported,
+  # not inflated: raise air_speed_sigma_m_s to model fans or open vents.
+  air_speed_sigma_m_s: 0.5     # source: TODO-CITE (greenhouse air movement)
+  tau_s: 2.0                   # gust correlation time; source: TODO-CITE
+  drag_coefficient: 0.47       # smooth sphere, subcritical Re (textbook value)
+  air_density_kg_m3: 1.2       # air at ~20 C
+  tick_hz: 10.0                # clear-then-set rate (tau / 20)
+
+occlusion:
+  enabled: true
+  # A leaf swung between the camera and the fruit nearest its optical axis.
+  rate_per_min: 3.0            # Poisson rate; source: condition design
+  duration_s: [0.5, 2.0]       # uniform; spans the bench schedule's 0.5-2.0 s
+  fraction_toward_camera: 0.35 # placed this far from the fruit toward the camera
+  size_m: [0.08, 0.06]         # leaf width x height (visual only, no collision)
+  parked_xyz: [0.0, -2.0, 0.05]
+
+illumination:
+  enabled: true
+  light_name: workspace_light  # its base diffuse is READ from the world file
+  rate_per_min: 4.0
+  scale: [0.35, 1.30]          # multiplies the base diffuse (clipped to 1)
+  duration_s: [1.0, 3.0]

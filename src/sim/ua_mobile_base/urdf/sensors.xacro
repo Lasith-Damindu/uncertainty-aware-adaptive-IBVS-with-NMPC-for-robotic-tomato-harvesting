@@ -1,0 +1,158 @@
+<?xml version="1.0"?>
+<!--
+  sensors.xacro - 2D Lidar and IMU sensors for the mobile plate
+
+  These sensors are mounted on plate_top and provide:
+  - 2D lidar scan for obstacle detection and localisation
+  - IMU for orientation ground truth
+
+  All parameters have defaults matching config/mobile_plate.yaml.
+  This file is included from mobile_plate.xacro when base:=mobile.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Lidar parameters -->
+  <xacro:arg name="lidar_enabled" default="true"/>
+  <xacro:arg name="lidar_model" default="gpu_lidar"/>
+  <xacro:arg name="lidar_update_rate" default="10.0"/>
+  <xacro:arg name="lidar_horizontal_fov" default="270.0"/>
+  <xacro:arg name="lidar_range_min" default="0.15"/>
+  <xacro:arg name="lidar_range_max" default="10.0"/>
+  <xacro:arg name="lidar_resolution" default="0.00436"/>
+  <xacro:arg name="lidar_pose_xyz" default="0.5 0.0 0.15"/>
+  <xacro:arg name="lidar_pose_rpy" default="0.0 0.0 0.0"/>
+
+  <!-- IMU parameters -->
+  <xacro:arg name="imu_enabled" default="true"/>
+  <xacro:arg name="imu_update_rate" default="100.0"/>
+  <xacro:arg name="imu_pose_xyz" default="0.0 0.0 0.1"/>
+  <xacro:arg name="imu_pose_rpy" default="0.0 0.0 0.0"/>
+  <xacro:arg name="imu_orient_stddev" default="0.001"/>
+  <xacro:arg name="imu_angvel_stddev" default="0.001"/>
+  <xacro:arg name="imu_linacc_stddev" default="0.01"/>
+
+  <xacro:property name="PI" value="3.14159265359"/>
+
+  <!-- Sensor macro: lidar on plate_top -->
+  <xacro:macro name="plate_lidar" params="parent">
+    <xacro:if value="$(arg lidar_enabled)">
+      <link name="lidar_link">
+        <visual>
+          <origin xyz="0 0 0.025" rpy="0 0 0"/>
+          <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+          <material name="lidar_black"><color rgba="0.1 0.1 0.1 1"/></material>
+        </visual>
+        <collision>
+          <origin xyz="0 0 0.025" rpy="0 0 0"/>
+          <geometry><cylinder radius="0.04" length="0.05"/></geometry>
+        </collision>
+        <inertial>
+          <mass value="0.15"/>
+          <origin xyz="0 0 0.025" rpy="0 0 0"/>
+          <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0002"/>
+        </inertial>
+      </link>
+
+      <joint name="plate_top_to_lidar" type="fixed">
+        <parent link="${parent}"/>
+        <child link="lidar_link"/>
+        <origin xyz="$(arg lidar_pose_xyz)" rpy="$(arg lidar_pose_rpy)"/>
+      </joint>
+
+      <gazebo reference="lidar_link">
+        <sensor type="$(arg lidar_model)" name="plate_lidar">
+          <always_on>true</always_on>
+          <update_rate>$(arg lidar_update_rate)</update_rate>
+          <visualize>false</visualize>
+          <pose>0 0 0 0 0 0</pose>
+          <ray>
+            <horizontal>
+              <samples>1080</samples>
+              <resolution>$(arg lidar_resolution)</resolution>
+              <min_angle>${radians(-$(arg lidar_horizontal_fov)/2)}</min_angle>
+              <max_angle>${radians($(arg lidar_horizontal_fov)/2)}</max_angle>
+            </horizontal>
+            <vertical>
+              <samples>1</samples>
+              <resolution>1.0</resolution>
+              <min_angle>0</min_angle>
+              <max_angle>0</max_angle>
+            </vertical>
+            <range>
+              <min>$(arg lidar_range_min)</min>
+              <max>$(arg lidar_range_max)</max>
+              <resolution>0.01</resolution>
+            </range>
+            <noise>
+              <type>gaussian</type>
+              <mean>0.0</mean>
+              <stddev>0.01</stddev>
+            </noise>
+          </ray>
+          <topic>/plate/lidar/scan</topic>
+          <ignition_frame_id>lidar_link</ignition_frame_id>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+
+  <!-- Sensor macro: IMU on plate_top -->
+  <xacro:macro name="plate_imu" params="parent">
+    <xacro:if value="$(arg imu_enabled)">
+      <link name="imu_link">
+        <visual>
+          <geometry><box size="0.03 0.03 0.02"/></geometry>
+          <material name="imu_blue"><color rgba="0.1 0.2 0.5 1"/></material>
+        </visual>
+        <collision>
+          <geometry><box size="0.03 0.03 0.02"/></geometry>
+        </collision>
+        <inertial>
+          <mass value="0.02"/>
+          <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+        </inertial>
+      </link>
+
+      <joint name="plate_top_to_imu" type="fixed">
+        <parent link="${parent}"/>
+        <child link="imu_link"/>
+        <origin xyz="$(arg imu_pose_xyz)" rpy="$(arg imu_pose_rpy)"/>
+      </joint>
+
+      <gazebo reference="imu_link">
+        <sensor type="imu" name="plate_imu">
+          <always_on>true</always_on>
+          <update_rate>$(arg imu_update_rate)</update_rate>
+          <visualize>false</visualize>
+          <pose>0 0 0 0 0 0</pose>
+          <topic>/plate/imu/data</topic>
+          <ignition_frame_id>imu_link</ignition_frame_id>
+          <imu>
+            <orientation>
+              <noise>
+                <type>gaussian</type>
+                <mean>0.0</mean>
+                <stddev>$(arg imu_orient_stddev)</stddev>
+              </noise>
+            </orientation>
+            <angular_velocity>
+              <noise>
+                <type>gaussian</type>
+                <mean>0.0</mean>
+                <stddev>$(arg imu_angvel_stddev)</stddev>
+              </noise>
+            </angular_velocity>
+            <linear_acceleration>
+              <noise>
+                <type>gaussian</type>
+                <mean>0.0</mean>
+                <stddev>$(arg imu_linacc_stddev)</stddev>
+              </noise>
+            </linear_acceleration>
+          </imu>
+        </sensor>
+      </gazebo>
+    </xacro:if>
+  </xacro:macro>
+
+</robot>

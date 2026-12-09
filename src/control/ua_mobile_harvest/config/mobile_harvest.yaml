@@ -1,0 +1,133 @@
+# =============================================================================
+# mobile_harvest.yaml -- Complete mobile harvesting pipeline configuration
+# =============================================================================
+#
+# This configures the complete mobile harvesting pipeline:
+# SEARCH -> SELECT_POSE -> MOVE_PLATE -> PICK -> DEPOSIT -> DONE
+#
+# It integrates:
+# - ua_mobile_search: find fruit by moving plate
+# - ua_plate_optimizer: choose optimal plate poses
+# - visual_servo_control (hybrid/ibvs/pbvs): servo to fruit
+# - grasp_sequencer: execute pick and place
+# - home_pose_node: return to home between picks
+#
+# All tunable parameters live here, not in code.
+#
+# =============================================================================
+
+mobile_harvest:
+  # --- Pipeline mode ----------------------------------------------------------
+  mode: "autonomous"        # "autonomous" | "single_pick" | "search_only"
+
+  # --- Base configuration -----------------------------------------------------
+  base_mode: "mobile"       # "fixed" | "mobile" (passed to bringup.launch.py)
+  arm: "potato_arm"         # "potato_arm" (only supported arm)
+
+  # --- Search phase (ua_mobile_search) ---------------------------------------
+  search:
+    enabled: true
+    config: "mobile_search"  # Uses mobile_search.yaml from ua_mobile_search
+    # Override specific search params if needed
+    max_search_cycles: 50
+    no_new_fruit_threshold: 5
+
+  # --- Optimization phase (ua_plate_optimizer) -------------------------------
+  optimize:
+    enabled: true
+    config: "plate_optimizer"  # Uses plate_optimizer.yaml from ua_plate_optimizer
+    # Re-optimize after each pick? (fruit map changed)
+    reoptimize_after_pick: true
+    # Use optimizer's plan directly, or just take first target
+    use_full_plan: true
+
+  # --- Pick phase (visual_servo_control + grasp_sequencer) ------------------
+  pick:
+    method: "hybrid"           # "hybrid" | "ibvs" | "pbvs"
+    max_picks: 4               # Max picks per harvest run
+    harvest_all: true          # Return to search after each pick
+    placement_objective: "outer_surface"
+    reach_bias: 0.7
+    verify_distance_m: 0.05
+    # Servo parameters
+    servo_timeout_s: 90.0
+    singularity_recovery_enabled: true
+    singularity_recovery_gain: 0.5
+    singularity_recovery_max_step: 0.02
+    target_stationary_px_s: 2.0
+    # Servo speed (Phase 6 - doubled)
+    servo_max_joint_rate: 1.6
+    servo_max_joint_step: 0.1
+    servo_step_frac: 0.8
+    # Advance speed
+    advance_speed_mps: 0.08
+    # Transit speed
+    plan_vmax: 1.6
+    # Fast mode (Phase 5)
+    fast_mode: true
+    blend_radius_m: 0.015
+    parallel_perception: true
+    return_near_next: true
+    transit_vmax: 1.0
+    transit_accel: 2.0
+
+  # --- Place / Deposit phase -------------------------------------------------
+  place:
+    enabled: true
+    place_jaw_xyz: [0.1226, -0.2628, 0.020]  # Bucket position in base_link
+    lift_m: 0.045
+    # Place objective
+    placement_objective: "outer_surface"
+    place_tol_m: 0.12
+    # Fast deposit
+    fast_mode: true
+
+  # --- Home pose -------------------------------------------------------------
+  home:
+    enabled: true
+    home_q: [0.0, -2.0995, 2.7322, 1.3708, 0.0]  # base_z, base_y, shoulder_y, elbow_y, wrist_rot
+    return_between_picks: true  # Return to home after each pick
+
+  # --- Safety / Recovery -----------------------------------------------------
+  safety:
+    # Joint limits (from arm_kin.JOINT_BOUNDS)
+    joint_limits_margin: 0.05
+    # Singularity recovery (Phase 7)
+    singularity_recovery_enabled: true
+    singularity_recovery_gain: 0.5
+    singularity_recovery_max_step: 0.02
+    target_stationary_px_s: 2.0
+    # Lidar safety
+    lidar_safety_distance: 0.4
+    # Joint limit safety
+    joint_limit_margin: 0.05
+
+  # --- Timing ----------------------------------------------------------------
+  timing:
+    pipeline_delay_s: 45.0      # Wall delay before starting servo/sequencer
+    settle_s: 8.0               # Sim seconds to settle before first pick
+    grip_settle_s: 2.0          # Time to wait after gripper close
+    arrive_settle_s: 1.5        # Settle time at target pose
+    correct_timeout_s: 12.0     # Correction timeout
+    servo_timeout_s: 90.0       # Max servo time per pick
+
+  # --- Active Search (Phase 5) ----------------------------------------------
+  active_search:
+    enabled: true
+    config: "active_search.yaml"  # From visual_servo_control/config/
+    blob_search_timeout_s: 1.2
+    search_step_deg: 15.0
+    max_search_sweeps: 12
+    search_require_fruit_field_ready: true
+    search_scene_mesh_root: "/home/jetson/ros2_ws/install/ua_ibvs_sim/share/ua_ibvs_sim/models"
+    search_scene_sdf: "/home/jetson/ros2_ws/install/ua_mobile_base/share/ua_mobile_base/models/tomato_plant_aoc/model.sdf"
+
+  # --- Pipeline state machine ------------------------------------------------
+  # States: SEARCH -> SELECT_POSE -> MOVE_PLATE -> PICK -> DEPOSIT -> DONE
+  # Transitions handled by mobile_harvest_node
+
+  # --- Output ----------------------------------------------------------------
+  output:
+    out_dir: "~/potato_arm_runs"
+    record: true
+    log_level: "INFO"

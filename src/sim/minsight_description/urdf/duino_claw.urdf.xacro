@@ -1,0 +1,115 @@
+<?xml version="1.0"?>
+<!-- Duino 6-DOF aluminium clamp-claw (MG996R driven, gear-coupled jaws) with a
+     Minsight tactile sensor on each jaw.
+
+     Kinematics: two revolute jaws about the y axis at x = +/-0.014, z = 0.0645.
+     The right jaw mimics the left with multiplier -1 (the jaws are meshed by a
+     gear pair, so one servo drives both). Approach axis is +z; jaws open along x.
+
+     Frames: <prefix>gripper_base   mounting face against the arm flange
+             <prefix>grasp_frame    midpoint between the two sensor domes (TCP)
+             <prefix>left|right_minsight_base / _tip / _camera_optical
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="duino_claw">
+
+  <xacro:include filename="$(find minsight_description)/urdf/dm_tac_x.urdf.xacro"/>
+
+  <xacro:property name="pivot_x"  value="0.0268"/>
+  <xacro:property name="pivot_z"  value="0.0645"/>
+  <xacro:property name="mount_x"  value="0.0100"/>   <!-- blade base, jaw at q=0 -->
+  <xacro:property name="mount_z"  value="0.0975"/>
+  <xacro:property name="pivot_x_o" value="0.0268"/>  <!-- jaw pivots (widened bracket) -->
+  <xacro:property name="q_max"    value="0.50"/>     <!-- rad: 0 mm -> 59 mm pad gap -->
+
+  <xacro:macro name="duino_claw" params="prefix:='' parent:='world' *origin use_gazebo:=true">
+
+    <joint name="${prefix}gripper_mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child  link="${prefix}gripper_base"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+
+    <!-- servo + aluminium U bracket -->
+    <link name="${prefix}gripper_base">
+      <visual>
+        <origin xyz="0 0 0.024" rpy="0 0 0"/>
+        <geometry><box size="0.044 0.040 0.048"/></geometry>
+        <material name="claw_alu"><color rgba="0.69 0.71 0.73 1"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0.024" rpy="0 0 0"/>
+        <geometry><box size="0.055 0.040 0.048"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0.024"/>
+        <mass value="0.115"/>
+        <inertia ixx="4.2e-5" ixy="0" ixz="0" iyy="4.6e-5" iyz="0" izz="2.4e-5"/>
+      </inertial>
+    </link>
+
+    <xacro:claw_jaw prefix="${prefix}" side="left"  sign="1"/>
+    <xacro:claw_jaw prefix="${prefix}" side="right" sign="-1"/>
+
+    <!-- right jaw is geared to the left one -->
+    <joint name="${prefix}right_jaw_joint" type="revolute">
+      <parent link="${prefix}gripper_base"/>
+      <child  link="${prefix}right_jaw"/>
+      <origin xyz="${-pivot_x} 0 ${pivot_z}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="${-q_max}" upper="0.0" effort="3.0" velocity="2.0"/>
+      <dynamics damping="0.02" friction="0.01"/>
+      <mimic joint="${prefix}left_jaw_joint" multiplier="-1.0" offset="0.0"/>
+    </joint>
+
+    <joint name="${prefix}left_jaw_joint" type="revolute">
+      <parent link="${prefix}gripper_base"/>
+      <child  link="${prefix}left_jaw"/>
+      <origin xyz="${pivot_x} 0 ${pivot_z}" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="0.0" upper="${q_max}" effort="3.0" velocity="2.0"/>
+      <dynamics damping="0.02" friction="0.01"/>
+    </joint>
+
+    <!-- grasp frame: midpoint of the two dome apexes at the closed pose -->
+    <link name="${prefix}grasp_frame"/>
+    <joint name="${prefix}grasp_frame_joint" type="fixed">
+      <parent link="${prefix}gripper_base"/>
+      <child  link="${prefix}grasp_frame"/>
+      <origin xyz="0 0 ${mount_z}" rpy="0 0 0"/>
+    </joint>
+
+    <!-- one blade sensor per jaw, gel pad facing the other jaw -->
+    <xacro:dm_tac_x prefix="${prefix}left_" parent="${prefix}left_jaw" use_gazebo="${use_gazebo}" topic_ns="dmtac/left">
+      <origin xyz="${mount_x - pivot_x} 0 ${mount_z - pivot_z}" rpy="0 0 0"/>
+    </xacro:dm_tac_x>
+    <xacro:dm_tac_x prefix="${prefix}right_" parent="${prefix}right_jaw" use_gazebo="${use_gazebo}" topic_ns="dmtac/right">
+      <origin xyz="${-(mount_x - pivot_x)} 0 ${mount_z - pivot_z}" rpy="0 0 ${pi}"/>
+    </xacro:dm_tac_x>
+
+  </xacro:macro>
+
+  <!-- one swept aluminium jaw: angled arm + vertical post + sensor plate -->
+  <xacro:macro name="claw_jaw" params="prefix side sign">
+    <link name="${prefix}${side}_jaw">
+      <visual>
+        <origin xyz="0 0 0.025" rpy="0 0 0"/>
+        <geometry><box size="0.0075 0.014 0.048"/></geometry>
+        <material name="claw_alu"/>
+      </visual>
+      <visual>
+        <origin xyz="${-sign*0.0058} 0 0.040" rpy="0 0 0"/>
+        <geometry><box size="0.0042 0.028 0.032"/></geometry>
+        <material name="claw_alu"/>
+      </visual>
+      <collision>
+        <origin xyz="${-sign*0.002} 0 0.030" rpy="0 0 0"/>
+        <geometry><box size="0.014 0.028 0.058"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0.030"/>
+        <mass value="0.030"/>
+        <inertia ixx="1.4e-5" ixy="0" ixz="0" iyy="1.5e-5" iyz="0" izz="6.0e-6"/>
+      </inertial>
+    </link>
+  </xacro:macro>
+</robot>

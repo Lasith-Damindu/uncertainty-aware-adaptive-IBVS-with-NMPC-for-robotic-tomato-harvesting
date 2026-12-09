@@ -1,0 +1,81 @@
+# =============================================================================
+#  hand_eye.yaml -- the camera-to-arm transform, in ONE place.
+#
+#  This is 5_T_c: the pose of camera_link in the frame of the link the camera
+#  is bolted to. Before 2026-08-15 the mount was on elbow_y_link (the 4th
+#  servo's link) and the constants lived in THREE places that nothing forced to
+#  agree -- potato_arm.urdf.xacro, vs_common.py, and a comment in RUNNING.md.
+#  They are now loaded from here at runtime, so a recalibration is a text edit
+#  and a relaunch, never a rebuild.
+#
+#  WHERE the camera is bolted lives here. WHAT is bolted there -- the Orbbec
+#  Gemini 305's housing size and stereo baseline -- lives in
+#  potato_arm_description/config/gemini305.yaml since D-55, read by both the
+#  URDF and vs_common, so it cannot be restated here.
+#
+#  test_camera_mount.py asserts the URDF and this file still agree. If you edit
+#  one, run it:
+#      src/common/visual_servo_core/test/test_camera_mount.py
+# =============================================================================
+
+hand_eye:
+
+  # ---------------------------------------------------------------------------
+  # WHICH LINK THE CAMERA IS BOLTED TO
+  # ---------------------------------------------------------------------------
+  # The 5th servo (wrist_rot) drives this link. The camera is on its body, which
+  # is the most distal place a RIGID mount is possible: everything past it is
+  # the gripper, whose finger joints move.
+  #
+  # CONSEQUENCE. wrist_rot is BETWEEN the base and the camera, so q5 moves the
+  # camera -- the camera Jacobian is 6x5, not the 6x4 it was on the elbow.
+  # wrist_rot is also the GRASP ROLL joint, so rolling the tool to line a blade
+  # up with a peduncle also moves the image.
+  #
+  # HOW BADLY. For a point ON the roll axis the eye's circular sweep and the
+  # camera's own rotation cancel exactly, and the servo's goal
+  # p* = jaw + d*tool_axis is on that axis BY CONSTRUCTION, so the goal pixel is
+  # roll-invariant. What couples is the target's own LATERAL error, linearly,
+  # and linearly in the eye's distance from the axis. Measured with the eye
+  # 60 mm off axis, at the pre-grasp standoff, 10 mm lateral error gave 4.6 /
+  # 9.1 / 17.5 px at 15 / 30 / 60 deg of roll. The Gemini 305's left eye is
+  # 9 mm off axis (baseline_m / 2), so those figures PREDICT ~0.15x as much.
+  # A prediction, not a re-measurement: re-measure before quoting it. It
+  # shrinks as the servo converges and is cancelled feed-forward in
+  # vs_common.roll_image_disturbance() anyway.
+  parent_link: wrist_rot_link
+
+  # ---------------------------------------------------------------------------
+  # TRANSLATION, metres, in parent_link's frame
+  # ---------------------------------------------------------------------------
+  #   x = -0.061  NEGATIVE IS THE TOP. rpy (0, -PI/2, 0) maps camera z (the
+  #               housing HEIGHT) onto wrist -x, so x is the clearance axis.
+  #               DERIVED, D-55:
+  #                 wrist_rot_link upper face           -0.030
+  #                 bracket (MOUNT_BOX_X, 10 mm)        -0.030 .. -0.040
+  #                 Gemini 305 height 0.042, centred    -0.040 - 0.021 = -0.061
+  #               so the housing spans -0.082..-0.040 and keeps exactly the
+  #               MEASURED 10 mm of wrist clearance the bracket fills. It was
+  #               -0.055 for a 30 mm-tall housing; left there, the 42 mm one
+  #               would have sat 6 mm INSIDE the bracket.
+  #   z = +0.015  along the tool axis: the FRONT FACE's position, so the
+  #               lens-to-jaw distance along the tool axis does not depend on
+  #               the housing depth. The finger-root framing it gives depends
+  #               on the FOV and was established for a narrower camera;
+  #               re-check it for the 305's 94 deg colour FOV before moving z.
+  translation: [-0.061, 0.0, 0.015]
+
+  # ---------------------------------------------------------------------------
+  # ROTATION, radians, roll-pitch-yaw in parent_link's frame
+  # ---------------------------------------------------------------------------
+  # rpy (0, -PI/2, 0) maps camera_link's +x -- its viewing axis -- onto
+  # parent_link's +z, which IS the tool axis. So the lens looks straight down
+  # the approach direction and the jaw is in frame at every pose by
+  # construction. This is not a free trim: change it and the jaw leaves the
+  # picture.
+  #
+  # It survives the mount's move from the elbow untouched because wrist_rot
+  # rotates ABOUT z, so the tool axis is the one direction the roll leaves
+  # invariant. Full double precision: -1.5707963 (7 dp) leaves a 2.7e-8 rad
+  # pointing error, which test_camera_mount's 1e-12 optical-axis check catches.
+  rotation_rpy: [0.0, -1.5707963267948966, 0.0]

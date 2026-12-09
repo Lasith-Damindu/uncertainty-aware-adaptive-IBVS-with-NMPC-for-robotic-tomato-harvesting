@@ -1,0 +1,15 @@
+# Wraps arm_kin.plan() + arm_kin.validate(): time-optimal, velocity-limited,
+# quintic-smoothed joint trajectory between waypoints, range-checked against
+# BOTH joint limits and PCA9685 servo ticks before anything is allowed to move.
+
+float64[] waypoints_flat   # N*4 values, [base_z base_x shoulder_x elbow_x] repeated, starting at CURRENT pose
+float64 vmax                # rad/s per joint (0 = server default, arm_kin.plan's 0.6)
+float64 rate_hz             # command rate (0 = server default, 10.0)
+float64[] dwell             # seconds to hold after each waypoint after the first (len = len(waypoints)-1), may be empty
+float64 gripper_len
+---
+bool ok                     # false if ANY limit or tick violation exists anywhere on the path
+trajectory_msgs/JointTrajectory trajectory   # joint_names = [base_z, base_x, shoulder_x, elbow_x]
+float64 total_seconds
+string[] limit_violations   # "<step> <joint> <deg>" for each offending sample
+string[] tick_violations    # "<step> <joint>=<tick> (<low|high|nan>)" for each offending sample

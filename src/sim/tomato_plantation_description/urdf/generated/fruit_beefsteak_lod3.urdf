@@ -1,0 +1,2312 @@
+<?xml version="1.0"?>
+<!--
+GENERATED FILE. Do not hand-edit; regenerate instead.
+  generator : generate_plantation.py
+  data      : tomato_biophysics.yaml
+  cultivar  : beefsteak   rows: 1   plants/row: 4   seed: 7
+  base LOD  : 3   deformable: 0 fruit at LOD 3
+  canopy DOF: full   sim backend: none
+  links 81   joints 80   actuated DOF 78
+  TIMESTEP  (criterion omega*dt <= 0.30)
+    stiffest joint    : fruit_n00_r (prismatic)
+      k = 5888   I_eff = 0.002996   omega = 1402 rad/s   zeta = 0.2511
+      omega*dt at 1 ms = 1.4;  bound = 2.14e-04 s (214.0 us)
+    >> SET <max_step_size> 2.14e-04 s  (214.0 us) <<
+    This joint is underdamped (zeta < 1), so it really can ring
+    and the bound above is the one that matters.
+  MASS RATIO: 1 (dynamic links 0.002996 .. 0.002996 kg)
+Spring stiffness is carried in <gazebo><springStiffness> tags,
+which are copied into the SDF joint on conversion. If your
+Gazebo build ignores them, run scripts/spring_effort_node.py.
+
+-->
+<robot name="tomato_plantation">
+  <link name="world">
+  </link>
+  <link name="fruit_mount">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.05"/>
+      <inertia ixx="2e-06" ixy="0" ixz="0" iyy="2e-06" iyz="0" izz="2e-06"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.025" rpy="0 0 0"/>
+      <geometry>
+        <cylinder radius="0.004" length="0.05"/>
+      </geometry>
+      <material name="mat_stem">
+        <color rgba="0.24 0.4 0.16 1"/>
+      </material>
+    </visual>
+  </link>
+  <joint name="mount_joint" type="fixed">
+    <parent link="world"/>
+    <child link="fruit_mount"/>
+    <origin xyz="0 0 0.3" rpy="0 0 0"/>
+  </joint>
+  <link name="fruit_core">
+    <inertial>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <mass value="0.12583989"/>
+      <inertia ixx="3.6715166e-05" ixy="0" ixz="0" iyy="3.6715166e-05" iyz="0" izz="4.4774592e-05"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.02982474"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <visual>
+      <origin xyz="0.020203856 0 0.03309584" rpy="0 -0.45 0"/>
+      <geometry>
+        <box size="0.02645743 0.0048104419 0.0010886265"/>
+      </geometry>
+      <material name="mat_calyx">
+        <color rgba="0.16 0.34 0.11 1"/>
+      </material>
+    </visual>
+    <visual>
+      <origin xyz="0.0062433348 0.019215009 0.03309584" rpy="0 -0.45 1.2566371"/>
+      <geometry>
+        <box size="0.02645743 0.0048104419 0.0010886265"/>
+      </geometry>
+      <material name="mat_calyx">
+        <color rgba="0.16 0.34 0.11 1"/>
+      </material>
+    </visual>
+    <visual>
+      <origin xyz="-0.016345263 0.011875529 0.03309584" rpy="0 -0.45 2.5132741"/>
+      <geometry>
+        <box size="0.02645743 0.0048104419 0.0010886265"/>
+      </geometry>
+      <material name="mat_calyx">
+        <color rgba="0.16 0.34 0.11 1"/>
+      </material>
+    </visual>
+    <visual>
+      <origin xyz="-0.016345263 -0.011875529 0.03309584" rpy="0 -0.45 3.7699112"/>
+      <geometry>
+        <box size="0.02645743 0.0048104419 0.0010886265"/>
+      </geometry>
+      <material name="mat_calyx">
+        <color rgba="0.16 0.34 0.11 1"/>
+      </material>
+    </visual>
+    <visual>
+      <origin xyz="0.0062433348 -0.019215009 0.03309584" rpy="0 -0.45 5.0265482"/>
+      <geometry>
+        <box size="0.02645743 0.0048104419 0.0010886265"/>
+      </geometry>
+      <material name="mat_calyx">
+        <color rgba="0.16 0.34 0.11 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.02645743"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_attach" type="fixed">
+    <parent link="fruit_mount"/>
+    <child link="fruit_core"/>
+    <origin xyz="0 0 -0.038483535" rpy="0 0 0"/>
+  </joint>
+  <link name="fruit_n00_a1">
+    <inertial>
+      <origin xyz="-0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n00_a2">
+    <inertial>
+      <origin xyz="-0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n00">
+    <inertial>
+      <origin xyz="-0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n00_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n00_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n00_t2" type="prismatic">
+    <parent link="fruit_n00_a1"/>
+    <child link="fruit_n00_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.46829291 0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n00_r" type="prismatic">
+    <parent link="fruit_n00_a2"/>
+    <child link="fruit_n00"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.52981294 -0.52981294 -0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n01_a1">
+    <inertial>
+      <origin xyz="-0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n01_a2">
+    <inertial>
+      <origin xyz="-0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n01">
+    <inertial>
+      <origin xyz="-0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n01_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n01_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n01_t2" type="prismatic">
+    <parent link="fruit_n01_a1"/>
+    <child link="fruit_n01_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.46829291 -0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n01_r" type="prismatic">
+    <parent link="fruit_n01_a2"/>
+    <child link="fruit_n01"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.52981294 -0.52981294 0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n02_a1">
+    <inertial>
+      <origin xyz="-0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n02_a2">
+    <inertial>
+      <origin xyz="-0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n02">
+    <inertial>
+      <origin xyz="-0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n02_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n02_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 0.70710678 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n02_t2" type="prismatic">
+    <parent link="fruit_n02_a1"/>
+    <child link="fruit_n02_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.46829291 -0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n02_r" type="prismatic">
+    <parent link="fruit_n02_a2"/>
+    <child link="fruit_n02"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.52981294 0.52981294 -0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n03_a1">
+    <inertial>
+      <origin xyz="-0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n03_a2">
+    <inertial>
+      <origin xyz="-0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n03">
+    <inertial>
+      <origin xyz="-0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n03_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n03_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 0.70710678 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n03_t2" type="prismatic">
+    <parent link="fruit_n03_a1"/>
+    <child link="fruit_n03_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.46829291 0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n03_r" type="prismatic">
+    <parent link="fruit_n03_a2"/>
+    <child link="fruit_n03"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.52981294 0.52981294 0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n04_a1">
+    <inertial>
+      <origin xyz="0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n04_a2">
+    <inertial>
+      <origin xyz="0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n04">
+    <inertial>
+      <origin xyz="0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.017153569 -0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n04_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n04_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n04_t2" type="prismatic">
+    <parent link="fruit_n04_a1"/>
+    <child link="fruit_n04_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.46829291 0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n04_r" type="prismatic">
+    <parent link="fruit_n04_a2"/>
+    <child link="fruit_n04"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.52981294 -0.52981294 -0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n05_a1">
+    <inertial>
+      <origin xyz="0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n05_a2">
+    <inertial>
+      <origin xyz="0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n05">
+    <inertial>
+      <origin xyz="0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.017153569 -0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n05_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n05_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n05_t2" type="prismatic">
+    <parent link="fruit_n05_a1"/>
+    <child link="fruit_n05_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.46829291 -0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n05_r" type="prismatic">
+    <parent link="fruit_n05_a2"/>
+    <child link="fruit_n05"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.52981294 -0.52981294 0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n06_a1">
+    <inertial>
+      <origin xyz="0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n06_a2">
+    <inertial>
+      <origin xyz="0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n06">
+    <inertial>
+      <origin xyz="0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.017153569 0.017153569 -0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n06_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n06_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n06_t2" type="prismatic">
+    <parent link="fruit_n06_a1"/>
+    <child link="fruit_n06_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.46829291 -0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n06_r" type="prismatic">
+    <parent link="fruit_n06_a2"/>
+    <child link="fruit_n06"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.52981294 0.52981294 -0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n07_a1">
+    <inertial>
+      <origin xyz="0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n07_a2">
+    <inertial>
+      <origin xyz="0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n07">
+    <inertial>
+      <origin xyz="0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.017153569 0.017153569 0.013722855" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n07_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n07_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n07_t2" type="prismatic">
+    <parent link="fruit_n07_a1"/>
+    <child link="fruit_n07_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.46829291 0.46829291 -0.74926865"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n07_r" type="prismatic">
+    <parent link="fruit_n07_a2"/>
+    <child link="fruit_n07"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.52981294 0.52981294 0.66226618"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n08_a1">
+    <inertial>
+      <origin xyz="-0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n08_a2">
+    <inertial>
+      <origin xyz="-0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n08">
+    <inertial>
+      <origin xyz="-0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n08_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n08_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n08_t2" type="prismatic">
+    <parent link="fruit_n08_a1"/>
+    <child link="fruit_n08_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0 0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n08_r" type="prismatic">
+    <parent link="fruit_n08_a2"/>
+    <child link="fruit_n08"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n09_a1">
+    <inertial>
+      <origin xyz="-0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n09_a2">
+    <inertial>
+      <origin xyz="-0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n09">
+    <inertial>
+      <origin xyz="-0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n09_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n09_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n09_t2" type="prismatic">
+    <parent link="fruit_n09_a1"/>
+    <child link="fruit_n09_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.78086881 -0 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n09_r" type="prismatic">
+    <parent link="fruit_n09_a2"/>
+    <child link="fruit_n09"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.62469505 0 -0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n10_a1">
+    <inertial>
+      <origin xyz="0 -0.021008746 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n10_a2">
+    <inertial>
+      <origin xyz="0 -0.021008746 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n10">
+    <inertial>
+      <origin xyz="0 -0.021008746 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 -0.021008746 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.021008746 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n10_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n10_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 -0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n10_t2" type="prismatic">
+    <parent link="fruit_n10_a1"/>
+    <child link="fruit_n10_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0 0.78086881 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n10_r" type="prismatic">
+    <parent link="fruit_n10_a2"/>
+    <child link="fruit_n10"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -0.62469505 -0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n11_a1">
+    <inertial>
+      <origin xyz="-0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n11_a2">
+    <inertial>
+      <origin xyz="-0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n11">
+    <inertial>
+      <origin xyz="-0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n11_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n11_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 0.70710678 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n11_t2" type="prismatic">
+    <parent link="fruit_n11_a1"/>
+    <child link="fruit_n11_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0 0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n11_r" type="prismatic">
+    <parent link="fruit_n11_a2"/>
+    <child link="fruit_n11"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 0.70710678 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n12_a1">
+    <inertial>
+      <origin xyz="-0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n12_a2">
+    <inertial>
+      <origin xyz="-0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n12">
+    <inertial>
+      <origin xyz="-0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n12_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n12_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n12_t2" type="prismatic">
+    <parent link="fruit_n12_a1"/>
+    <child link="fruit_n12_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.78086881 0 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n12_r" type="prismatic">
+    <parent link="fruit_n12_a2"/>
+    <child link="fruit_n12"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.62469505 0 0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n13_a1">
+    <inertial>
+      <origin xyz="0 -0.021008746 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n13_a2">
+    <inertial>
+      <origin xyz="0 -0.021008746 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n13">
+    <inertial>
+      <origin xyz="0 -0.021008746 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 -0.021008746 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.021008746 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n13_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n13_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n13_t2" type="prismatic">
+    <parent link="fruit_n13_a1"/>
+    <child link="fruit_n13_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0 -0.78086881 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n13_r" type="prismatic">
+    <parent link="fruit_n13_a2"/>
+    <child link="fruit_n13"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -0.62469505 0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n14_a1">
+    <inertial>
+      <origin xyz="0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n14_a2">
+    <inertial>
+      <origin xyz="0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n14">
+    <inertial>
+      <origin xyz="0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.021008746 -0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n14_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n14_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n14_t2" type="prismatic">
+    <parent link="fruit_n14_a1"/>
+    <child link="fruit_n14_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n14_r" type="prismatic">
+    <parent link="fruit_n14_a2"/>
+    <child link="fruit_n14"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n15_a1">
+    <inertial>
+      <origin xyz="0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n15_a2">
+    <inertial>
+      <origin xyz="0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n15">
+    <inertial>
+      <origin xyz="0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.021008746 0 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n15_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n15_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n15_t2" type="prismatic">
+    <parent link="fruit_n15_a1"/>
+    <child link="fruit_n15_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0.78086881 -0 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n15_r" type="prismatic">
+    <parent link="fruit_n15_a2"/>
+    <child link="fruit_n15"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.62469505 0 -0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n16_a1">
+    <inertial>
+      <origin xyz="0 0.021008746 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n16_a2">
+    <inertial>
+      <origin xyz="0 0.021008746 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n16">
+    <inertial>
+      <origin xyz="0 0.021008746 -0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0.021008746 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0.021008746 -0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n16_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n16_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 -0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n16_t2" type="prismatic">
+    <parent link="fruit_n16_a1"/>
+    <child link="fruit_n16_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -0.78086881 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n16_r" type="prismatic">
+    <parent link="fruit_n16_a2"/>
+    <child link="fruit_n16"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0.62469505 -0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n17_a1">
+    <inertial>
+      <origin xyz="0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n17_a2">
+    <inertial>
+      <origin xyz="0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n17">
+    <inertial>
+      <origin xyz="0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.021008746 0.021008746 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n17_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n17_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 -0.70710678 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n17_t2" type="prismatic">
+    <parent link="fruit_n17_a1"/>
+    <child link="fruit_n17_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n17_r" type="prismatic">
+    <parent link="fruit_n17_a2"/>
+    <child link="fruit_n17"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.70710678 0.70710678 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n18_a1">
+    <inertial>
+      <origin xyz="0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n18_a2">
+    <inertial>
+      <origin xyz="0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n18">
+    <inertial>
+      <origin xyz="0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.021008746 0 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n18_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n18_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n18_t2" type="prismatic">
+    <parent link="fruit_n18_a1"/>
+    <child link="fruit_n18_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.78086881 0 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n18_r" type="prismatic">
+    <parent link="fruit_n18_a2"/>
+    <child link="fruit_n18"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0.62469505 0 0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n19_a1">
+    <inertial>
+      <origin xyz="0 0.021008746 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n19_a2">
+    <inertial>
+      <origin xyz="0 0.021008746 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n19">
+    <inertial>
+      <origin xyz="0 0.021008746 0.016806997" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0.021008746 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0.021008746 0.016806997" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n19_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n19_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n19_t2" type="prismatic">
+    <parent link="fruit_n19_a1"/>
+    <child link="fruit_n19_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0.78086881 -0.62469505"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n19_r" type="prismatic">
+    <parent link="fruit_n19_a2"/>
+    <child link="fruit_n19"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0.62469505 0.78086881"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n20_a1">
+    <inertial>
+      <origin xyz="0.029710854 0 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n20_a2">
+    <inertial>
+      <origin xyz="0.029710854 0 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n20">
+    <inertial>
+      <origin xyz="0.029710854 0 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0.029710854 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.029710854 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n20_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n20_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n20_t2" type="prismatic">
+    <parent link="fruit_n20_a1"/>
+    <child link="fruit_n20_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n20_r" type="prismatic">
+    <parent link="fruit_n20_a2"/>
+    <child link="fruit_n20"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n21_a1">
+    <inertial>
+      <origin xyz="-0.029710854 0 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n21_a2">
+    <inertial>
+      <origin xyz="-0.029710854 0 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n21">
+    <inertial>
+      <origin xyz="-0.029710854 0 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="-0.029710854 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="-0.029710854 0 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n21_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n21_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n21_t2" type="prismatic">
+    <parent link="fruit_n21_a1"/>
+    <child link="fruit_n21_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0 0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n21_r" type="prismatic">
+    <parent link="fruit_n21_a2"/>
+    <child link="fruit_n21"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n22_a1">
+    <inertial>
+      <origin xyz="0 0.029710854 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n22_a2">
+    <inertial>
+      <origin xyz="0 0.029710854 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n22">
+    <inertial>
+      <origin xyz="0 0.029710854 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0.029710854 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0.029710854 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n22_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n22_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n22_t2" type="prismatic">
+    <parent link="fruit_n22_a1"/>
+    <child link="fruit_n22_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n22_r" type="prismatic">
+    <parent link="fruit_n22_a2"/>
+    <child link="fruit_n22"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n23_a1">
+    <inertial>
+      <origin xyz="0 -0.029710854 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n23_a2">
+    <inertial>
+      <origin xyz="0 -0.029710854 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n23">
+    <inertial>
+      <origin xyz="0 -0.029710854 0" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 -0.029710854 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 -0.029710854 0" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n23_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n23_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n23_t2" type="prismatic">
+    <parent link="fruit_n23_a1"/>
+    <child link="fruit_n23_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-0 -0 -1"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n23_r" type="prismatic">
+    <parent link="fruit_n23_a2"/>
+    <child link="fruit_n23"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n24_a1">
+    <inertial>
+      <origin xyz="0 0 0.023768683" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n24_a2">
+    <inertial>
+      <origin xyz="0 0 0.023768683" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n24">
+    <inertial>
+      <origin xyz="0 0 0.023768683" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0.023768683" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.023768683" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n24_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n24_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n24_t2" type="prismatic">
+    <parent link="fruit_n24_a1"/>
+    <child link="fruit_n24_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 0 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n24_r" type="prismatic">
+    <parent link="fruit_n24_a2"/>
+    <child link="fruit_n24"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <link name="fruit_n25_a1">
+    <inertial>
+      <origin xyz="0 0 -0.023768683" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n25_a2">
+    <inertial>
+      <origin xyz="0 0 -0.023768683" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="8.7356293e-08" ixy="0" ixz="0" iyy="8.7356293e-08" iyz="0" izz="8.7356293e-08"/>
+    </inertial>
+  </link>
+  <link name="fruit_n25">
+    <inertial>
+      <origin xyz="0 0 -0.023768683" rpy="0 0 0"/>
+      <mass value="0.0029961878"/>
+      <inertia ixx="3.4942517e-07" ixy="0" ixz="0" iyy="3.4942517e-07" iyz="0" izz="3.4942517e-07"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 -0.023768683" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+      <material name="mat_red">
+        <color rgba="0.8 0.09 0.08 1"/>
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 -0.023768683" rpy="0 0 0"/>
+      <geometry>
+        <sphere radius="0.017075074"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="fruit_n25_t1" type="prismatic">
+    <parent link="fruit_core"/>
+    <child link="fruit_n25_a1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 -1 0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n25_t2" type="prismatic">
+    <parent link="fruit_n25_a1"/>
+    <child link="fruit_n25_a2"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="-1 -0 -0"/>
+    <limit lower="-0.0044209625" upper="0.0044209625" effort="9.5001133" velocity="1"/>
+    <dynamics damping="1.2745272" friction="0"/>
+  </joint>
+  <joint name="fruit_n25_r" type="prismatic">
+    <parent link="fruit_n25_a2"/>
+    <child link="fruit_n25"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 -1"/>
+    <limit lower="-0.0098243611" upper="0.0034385264" effort="57.845134" velocity="1"/>
+    <dynamics damping="2.109718" friction="0"/>
+  </joint>
+  <gazebo reference="fruit_core">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>5974.0529</kp>
+    <kd>13.44026</kd>
+    <minDepth>0.0005</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n00_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n00_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n00_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n00">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n01_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n01_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n01_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n01">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n02_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n02_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n02_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n02">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n03_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n03_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n03_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n03">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n04_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n04_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n04_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n04">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n05_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n05_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n05_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n05">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n06_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n06_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n06_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n06">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n07_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n07_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n07_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n07">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n08_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n08_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n08_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n08">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n09_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n09_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n09_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n09">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n10_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n10_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n10_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n10">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n11_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n11_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n11_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n11">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n12_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n12_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n12_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n12">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n13_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n13_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n13_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n13">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n14_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n14_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n14_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n14">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n15_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n15_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n15_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n15">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n16_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n16_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n16_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n16">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n17_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n17_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n17_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n17">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n18_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n18_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n18_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n18">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n19_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n19_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n19_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n19">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n20_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n20_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n20_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n20">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n21_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n21_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n21_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n21">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n22_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n22_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n22_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n22">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n23_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n23_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n23_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n23">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n24_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n24_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n24_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n24">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+  <gazebo reference="fruit_n25_t1">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n25_t2">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>2148.879</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n25_r">
+    <implicitSpringDamper>true</implicitSpringDamper>
+    <springStiffness>5887.9284</springStiffness>
+    <springReference>0</springReference>
+  </gazebo>
+  <gazebo reference="fruit_n25">
+    <mu1>0.68</mu1>
+    <mu2>0.68</mu2>
+    <kp>689.31379</kp>
+    <kd>1.5507992</kd>
+    <minDepth>0.0004</minDepth>
+    <maxVel>0.05</maxVel>
+    <selfCollide>false</selfCollide>
+  </gazebo>
+</robot>

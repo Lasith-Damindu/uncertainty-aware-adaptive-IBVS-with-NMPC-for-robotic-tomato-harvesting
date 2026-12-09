@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<robot name="potato_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Simple prismatic gripper entry point. The shared description supplies
+       the arm, camera, table and gripper geometry. CLI arguments still apply. -->
+  <xacro:arg name="gripper_type" default="simple"/>
+  <xacro:include filename="$(find potato_arm_description)/urdf/potato_arm.urdf.xacro"/>
+</robot>

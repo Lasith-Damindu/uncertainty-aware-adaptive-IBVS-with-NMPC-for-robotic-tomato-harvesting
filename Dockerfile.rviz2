@@ -1,0 +1,42 @@
+# Add rviz2 to existing ros2_humble_tomoato image
+FROM ros2_humble_tomoato:latest
+
+# Install build dependencies for rviz2
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    cmake \
+    libqt5opengl5-dev \
+    libqt5x11extras5-dev \
+    libqt5svg5-dev \
+    libassimp-dev \
+    libogre-1.12-dev \
+    libcurl4-openssl-dev \
+    libyaml-cpp-dev \
+    libxaw7-dev \
+    libxrandr-dev \
+    libfreetype6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+# Build rviz2 from source
+WORKDIR /tmp/rviz2_build
+RUN git clone -b humble https://github.com/ros2/rviz.git && \
+    cd rviz && \
+    source /opt/ros/humble/install/setup.bash && \
+    colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release && \
+    cp -r install/rviz2/* /opt/ros/humble/install/ && \
+    cp -r install/rviz_common/* /opt/ros/humble/install/ && \
+    cp -r install/rviz_default_plugins/* /opt/ros/humble/install/ && \
+    cp -r install/rviz_rendering/* /opt/ros/humble/install/ && \
+    cp -r install/rviz_ogre_vendor/* /opt/ros/humble/install/ && \
+    rm -rf /tmp/rviz2_build
+
+# Also build rqt from source
+WORKDIR /tmp/rqt_build
+RUN git clone -b humble https://github.com/ros2/rqt.git && \
+    cd rqt && \
+    source /opt/ros/humble/install/setup.bash && \
+    colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release && \
+    cp -r install/rqt*/ /opt/ros/humble/install/ 2>/dev/null || true && \
+    rm -rf /tmp/rqt_build
+
+WORKDIR /workspace

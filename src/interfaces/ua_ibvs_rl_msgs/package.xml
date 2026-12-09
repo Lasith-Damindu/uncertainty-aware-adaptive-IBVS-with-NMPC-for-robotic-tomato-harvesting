@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ua_ibvs_rl_msgs</name>
+  <version>0.2.0</version>
+  <description>
+    ResidualState.msg -- the per-frame diagnostic of the residual RL policy:
+    what it output, what it was scaled by, and which safety projection clamped
+    it, each with the measured value and the threshold it was compared against.
+
+    Kept out of ua_ibvs_msgs on purpose: DESIGN.md section 4 freezes
+    VisualFeatures and ServoState after Phase 1. Under ROS 1 this message lived
+    inside ua_ibvs_rl; ROS 2 cannot generate interfaces inside an ament_python
+    package, so it gets its own ament_cmake package that nothing but ua_ibvs_rl
+    depends on. See docs/migration/ROS2_PORT.md M-02.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+
+  <depend>std_msgs</depend>
+
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

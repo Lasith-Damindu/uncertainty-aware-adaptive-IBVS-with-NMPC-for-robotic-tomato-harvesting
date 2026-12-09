@@ -1,0 +1,85 @@
+<?xml version="1.0"?>
+<!--
+  Top-level robot description for the Gazebo tomato-grasping simulation.
+  = potato_arm_description (the single source of geometry truth)
+  + arm_gazebo.xacro       (transmissions, ros_control, simulated Gemini 305)
+  + a weld to the world at the pedestal pose (base:=fixed)
+  + OR a holonomic moving plate (base:=mobile)
+
+  HOW THE DESCRIPTION IS SWITCHED INTO SIM MODE. <xacro:include> cannot pass
+  arguments, so use_mimic/use_table are supplied on the xacro COMMAND LINE by
+  sim.launch:
+      xacro ... potato_arm_sim.urdf.xacro use_mimic:=false use_table:=false
+  A command-line value wins over the <xacro:arg default="true"> the
+  description declares, which is exactly why those two switches were added
+  there rather than being forked into a second copy of the URDF. Every
+  RViz-only launch omits them and therefore renders as it always did.
+
+    use_mimic:=false  gazebo_ros_control has no mimic-joint support, so the
+                      second finger must be a real actuated joint.
+    use_table:=false  the glasshouse scene brings its own bench; the
+                      description's tabletop is a massless visual link that
+                      Gazebo would lump into base_link as a phantom slab.
+
+  BASE MODE. The `base` argument selects the mounting:
+    base:=fixed  (DEFAULT) weld base_mount to world at base_*_world (original behaviour)
+    base:=mobile include ua_mobile_base's mobile_plate.xacro; arm mounts on plate_top
+
+  When base:=mobile, the arm base_link pose is determined by the plate joints
+  (plate_x, plate_y, plate_yaw) plus the arm_mount offset. The world_to_arm
+  weld is NOT created; instead the plate_base link is welded to world.
+
+  MOUNT POSE (base:=fixed only). base_z_world is the height of base_link -
+  the arm's mounting origin at the centre of the yaw axis on the base plate,
+  which is the frame arm_kin.py works in. It defaults to 1.00 m: the
+  reachability sweep puts the whole comfortable truss volume at z_base -0.06
+  to +0.06, so a 1.00 m pedestal centres the arm on fruit hanging at 0.94
+  to 1.06 m.
+-->
+<robot name="potato_arm_sim" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:arg name="base" default="fixed"/>
+  <xacro:arg name="base_x_world" default="0.0"/>
+  <xacro:arg name="base_y_world" default="0.0"/>
+  <xacro:arg name="base_z_world" default="1.00"/>
+  <xacro:arg name="base_yaw_world" default="0.0"/>
+
+  <!-- Geometry, meshes, joint limits: unchanged, from the description pkg. -->
+  <xacro:include filename="$(find potato_arm_description)/urdf/potato_arm.urdf.xacro"/>
+
+  <!-- Mobile plate (conditional). When base:=mobile, this adds:
+       world -> plate_base -> plate_x -> plate_y -> plate_yaw -> plate_top
+       and mounts arm base_mount + bucket on plate_top. -->
+  <xacro:if value="${'$(arg base)' == 'mobile'}">
+    <xacro:include filename="$(find ua_mobile_base)/urdf/mobile_plate.xacro"/>
+    <xacro:include filename="$(find ua_mobile_base)/urdf/sensors.xacro"/>
+    <xacro:mobile_plate/>
+    <xacro:arm_mount_on_plate/>
+    <xacro:bucket_mount_on_plate/>
+    <xacro:plate_lidar parent="plate_top"/>
+    <xacro:plate_imu parent="plate_top"/>
+    <!-- Weld plate_base to world at origin. The plate joints provide the pose. -->
+    <link name="world"/>
+    <joint name="world_to_plate_base" type="fixed">
+      <parent link="world"/>
+      <child link="plate_base"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+  </xacro:if>
+
+  <!-- Simulation-only furniture (arm gazebo layer). -->
+  <xacro:include filename="$(find ua_ibvs_sim)/urdf/potato_arm_gazebo.xacro"/>
+
+  <!-- Fixed-base weld: ONLY when base:=fixed. When base:=mobile the plate
+       provides the world->arm transform via plate joints. -->
+  <xacro:unless value="${'$(arg base)' == 'mobile'}">
+    <link name="world"/>
+    <joint name="world_to_arm" type="fixed">
+      <parent link="world"/>
+      <child link="base_mount"/>
+      <origin xyz="$(arg base_x_world) $(arg base_y_world) $(arg base_z_world)"
+              rpy="0 0 $(arg base_yaw_world)"/>
+    </joint>
+  </xacro:unless>
+
+</robot>

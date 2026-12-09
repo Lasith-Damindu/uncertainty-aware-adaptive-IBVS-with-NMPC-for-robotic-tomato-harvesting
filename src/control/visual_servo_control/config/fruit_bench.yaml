@@ -1,0 +1,59 @@
+# Floating-jaw grasp bench (fruit layer, Phases 3 and 5). Motion and scoring
+# choices only: the jaw comes from the URDF, the fruit from
+# tomato_biophysics.yaml, the grasp tunables from grasp_force.yaml.
+/**:
+  ros__parameters:
+    fruit_bench:
+      seed: 42
+      n_per_cell: 5                 # user decision 2026-10-19 (N=5 default)
+      cultivars: [cherry, truss_tov]
+      stages: [green, breaker, turning, pink, light_red, red]
+      wet: [false, true]
+      # slow / normal / fast arm acceleration levels, m/s^2. "normal" equals
+      # grasp_force.accel_nominal_mps2; the planner may lower any of them.
+      accel_levels: {slow: 1.0, normal: 3.0, fast: 6.0}
+      vmax_mps: 0.4                 # cruise speed of the carriage legs
+      lift_m: 0.05                  # detach-ready lift
+      transport_m: 0.20             # horizontal carry
+      dwell_s: 1.0                  # hold still after transport, then judge
+      control_rate_hz: 100.0
+      settle_s: 0.5                 # fruit settles on the pedestal before closing
+      open_s: 0.6                   # fingers driven open before each spawn
+      # Scoring. A fruit SLIPPED if it moved more than this relative to the
+      # jaw between HOLD and the end of the dwell; DROPPED if it ended farther
+      # than its radius + drop_margin_m from the jaw centre.
+      slip_tol_m: 0.005
+      drop_margin_m: 0.02
+      contact_hold_s: 0.05          # a pad keeps "contact" this long after its last message
+      # Slip rate and achieved acceleration are differences over this window,
+      # s: a single pose interval would turn delivery bursts into speed.
+      slip_window_s: 0.05
+      # Pedestal and floor friction are tomato_biophysics.yaml contact.mu_floor.
+      # ---- v4 (see fruit_bench.py for what each one fixes) -------------
+      world_recycle_trials: 20          # worlds without a camera
+      world_recycle_trials_camera: 10   # user decision 2026-10-20
+      motion_profile: rate_limited      # time = v1-v3 profile
+      perception_visual_only: true      # false = v1-v3 colliding copy
+      empty_scene_check: true
+      empty_scene_max_px: 200
+      # Task 7 (false / approach_fast_mps 0.05 = v3 behaviour):
+      perceive_grasp_fruit: true        # camera sees the grasp fruit on its pedestal; no copy
+      approach_fast_mps: 0.15           # outside (radius + slow zone); then approach_speed_mps
+      approach_slow_zone_m: 0.03
+      # v5 (false / 0 = v4 behaviour):
+      require_fruit_pose: true          # no stamped fruit pose = BENCH_FAULT, not a drop
+      retry_infra_faults: true          # infra fault: rerun once, same seed; raw kept
+      mu_wet_true: 0.0                  # >0: simulated wet mu only (friction sweep)
+      fruit_pool: true                  # preload each world's fruit (v6 E default); false = per-trial spawn
+      size_step_mm: 0.0                 # >0: sizes on a grid
+      pool_world_trials: 10             # pool mode: trials (preloaded fruit) per world
+      pool_stream_timeout_s: 10.0       # pool: first parked odometry sample before placing
+      pool_bridge_heartbeat_ms: 100     # pool: lazy bridge subscriber check (bridge default 1000)
+      pool_pose_source: combined        # pool: one dynamic_pose subscription (or: odometry, per fruit)
+      support_grasp: true               # wrist-roll support fallback (Task 1c)
+      # SIMULATION-ONLY hardware options (not a hardware decision):
+      pad_material: ""                  # "" = rubber (pad_material_sim)
+      pad_width_m: 0.0                  # 0 = URDF (8 mm)
+      ref_patch: false                  # perception A/B
+      white_light: false                # perception A/B
+      out_dir: ""                   # empty: ~/potato_arm_runs/fruit_bench_<stamp>

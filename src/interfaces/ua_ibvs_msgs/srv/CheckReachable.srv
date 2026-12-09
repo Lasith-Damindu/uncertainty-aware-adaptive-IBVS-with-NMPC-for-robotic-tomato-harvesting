@@ -1,0 +1,10 @@
+# Check if a fruit pose is reachable by the arm
+# Request: fruit pose in base_link frame
+# Response: reachable (bool), score (float32 0-1), reason (string)
+geometry_msgs/Point fruit_position
+---
+bool reachable
+float32 score
+string reason
+float32 manipulability
+float32 approach_angle_deg

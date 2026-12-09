@@ -1,0 +1,616 @@
+<?xml version="1.0"?>
+<!--
+  Gazebo Classic layer for the potato arm. This file adds ONLY simulation
+  furniture (transmissions, ros_control, contact tuning, the simulated camera)
+  on top of potato_arm_description/urdf/potato_arm.urdf.xacro. It deliberately
+  declares NO geometry: every length lives in the description package, which
+  its header insists is kept in sync with arm_kin.py. Duplicating a number
+  here would create a third place to forget.
+
+  WHAT MOVES THE CAMERA (this drives the whole visual-servoing design):
+  camera_link's parent is wrist_rot_link, so the camera is moved by FIVE
+  joints - base_z, base_y, shoulder_y, elbow_y, wrist_rot. Only the gripper's
+  finger joints are below the camera in the chain. The eye-in-hand servo loop
+  is therefore a 5-DOF problem: five joints commanding a 6-DOF camera pose, so
+  five of the six camera DOF are controllable. Both ibvs_node.py and
+  pbvs_node.py build a 6x5 camera Jacobian (vs_common.camera_jacobian); see
+  their headers.
+
+  THIS PARAGRAPH SAID elbow_y AND FOUR JOINTS UNTIL 2026-08-18, WHICH HAD BEEN
+  WRONG SINCE THE MOUNT MOVED ON 2026-08-15. The code was correct throughout -
+  only this header and the one in config/controllers.yaml were stale, and they
+  are the first thing a reader of the simulation layer meets. The authority is
+  potato_arm_description/urdf/potato_arm.urdf.xacro, which declares the joint,
+  and config/hand_eye.yaml, which carries the transform; test_camera_mount.py
+  asserts the two agree. Found by docs/AUDIT.md by expanding the xacro and
+  walking the chain, which is the check to repeat rather than trusting prose.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Base mode: fixed (original) or mobile (with holonomic plate) -->
+  <xacro:arg name="base" default="fixed"/>
+
+  <!-- Gripper type: "simple" (original) or "minsight" (slide tactile gripper) -->
+  <xacro:arg name="gripper_type" default="simple"/>
+
+  <!-- potato_arm.urdf.xacro (and its constants, e.g. PI) is already included by
+       potato_arm_sim.urdf.xacro before this file; including it again here
+       instantiates the whole arm twice and the URDF parser rejects it. -->
+  <xacro:arg name="use_gazebo" default="true"/>
+
+  <!-- Which joints ros_control actuates. wrist_rot is included even though
+       it cannot move the camera: it still spins the jaw about the approach
+       axis, which the grasp sequencer uses to align the fingers. -->
+  <xacro:property name="ARM_JOINTS"
+                  value="base_z base_y shoulder_y elbow_y wrist_rot"/>
+  <!-- Mobile plate joints (only when base:=mobile) -->
+  <xacro:property name="PLATE_JOINTS"
+                  value="plate_x plate_y plate_yaw"/>
+
+  <!-- ================= ros2_control ================= -->
+  <!-- Ported from libgazebo_ros_control.so + <transmission> blocks. Under
+       Fortress the simulator-side half is a gz-sim SYSTEM plugin that runs a
+       controller_manager inside the simulation process, and the interfaces are
+       declared directly on the joints - ros2_control does not use
+       transmission_interface for a simple 1:1 joint. See ROS2_PORT.md M-13.
+
+       The joint limits still come from the URDF's <limit> tags, which are the
+       PHYSICAL servo travel, not arm_kin.JOINT_BOUNDS. The planner-side bound
+       stays the tighter one and is enforced in the controllers, not here. -->
+
+  <!-- WHICH INTERFACE THE FIVE ARM JOINTS EXPOSE.
+       Defaults to position, so a bring-up that does not say otherwise behaves
+       as it always has.
+
+       ua_ibvs_sim overrides it to velocity, because IBVS and the NMPC emit
+       joint velocities and a position controller would put an extra,
+       undocumented integrator inside the plant, quietly changing the
+       closed-loop order and invalidating any stability argument made from
+       docs/MATH_SPEC.md Part 3.2.
+
+       Under ROS 1 this could not be chosen at the controller layer because
+       DefaultRobotHWSim registered only the interface named in the
+       transmission. That is still true here for a different reason: a
+       ros2_control hardware component advertises the command interfaces the
+       description declares, and a controller claiming one that was not
+       declared simply fails to activate. So it stays here.
+
+       The gripper is NOT covered by this arg and is always position: the grasp
+       is a discrete event, not a servoing objective, and a velocity-commanded
+       jaw has no defined closed state. -->
+  <!-- Which controller_manager configuration the in-simulation ros2_control
+       plugin loads. An ARG so one description can be spawned with different
+       controller sets from the launch command line. -->
+  <xacro:arg name="controllers_yaml"
+             default="$(find ua_ibvs_sim)/config/controllers_potato_arm.yaml"/>
+
+  <xacro:arg name="arm_hw_interface" default="position"/>
+  <xacro:property name="ARM_HW" value="$(arg arm_hw_interface)"/>
+
+  <!-- Start pose, as initial_value on each position state interface. Gazebo
+       Classic took it on the spawner's command line (-J); ros_gz_sim's create
+       has no such flag and Fortress has no set_model_configuration, so it
+       travels in the description. bringup.launch.py supplies these and they
+       must stay equal to sim_params.yaml target.arms.potato_arm.nominal_q.
+       See ROS2_PORT.md M-20. -->
+  <xacro:arg name="qbz" default="0.0"/>
+  <xacro:arg name="qby" default="-2.0995"/>
+  <xacro:arg name="qsy" default="2.7322"/>
+  <xacro:arg name="qey" default="1.3708"/>
+  <xacro:arg name="qwr" default="0.0"/>
+  <xacro:arg name="qgrip" default="0.030"/>
+
+  <xacro:macro name="arm_joint_iface" params="joint interface initial mimic_joint:='' mimic_multiplier:='1.0'">
+    <joint name="${joint}">
+      <command_interface name="${interface}"/>
+      <state_interface name="position">
+        <param name="initial_value">${initial}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+      <xacro:if value="${mimic_joint != ''}">
+        <param name="mimic">${mimic_joint}</param>
+        <param name="multiplier">${mimic_multiplier}</param>
+      </xacro:if>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="IgnitionSystem" type="system">
+    <hardware>
+      <plugin>ign_ros2_control/IgnitionSystem</plugin>
+    </hardware>
+    <xacro:arm_joint_iface joint="base_z"     interface="${ARM_HW}" initial="$(arg qbz)"/>
+    <xacro:arm_joint_iface joint="base_y"     interface="${ARM_HW}" initial="$(arg qby)"/>
+    <xacro:arm_joint_iface joint="shoulder_y" interface="${ARM_HW}" initial="$(arg qsy)"/>
+    <xacro:arm_joint_iface joint="elbow_y"    interface="${ARM_HW}" initial="$(arg qey)"/>
+    <xacro:arm_joint_iface joint="wrist_rot"  interface="${ARM_HW}" initial="$(arg qwr)"/>
+    <!-- Mobile plate joints (only when base:=mobile) -->
+    <xacro:if value="${'$(arg base)' == 'mobile'}">
+      <xacro:arm_joint_iface joint="plate_x"   interface="${ARM_HW}" initial="0.0"/>
+      <xacro:arm_joint_iface joint="plate_y"   interface="${ARM_HW}" initial="0.0"/>
+      <xacro:arm_joint_iface joint="plate_yaw" interface="${ARM_HW}" initial="0.0"/>
+    </xacro:if>
+    <!-- Gripper joints: simple or minsight -->
+    <xacro:if value="${'$(arg gripper_type)' == 'simple'}">
+      <!-- Both fingers are real actuated joints here: the URDF's <mimic> tag is
+           switched off via use_mimic:=false because the simulated ros2_control
+           hardware does not follow mimic joints either. gripper_controller
+           drives the pair to the same value. -->
+      <xacro:arm_joint_iface joint="gripper"        interface="position" initial="$(arg qgrip)"/>
+      <xacro:arm_joint_iface joint="gripper_mimic"  interface="position" initial="$(arg qgrip)"/>
+    </xacro:if>
+    <xacro:if value="${'$(arg gripper_type)' == 'minsight'}">
+      <!-- Minsight slide gripper: one driven prismatic joint, one mimic -->
+      <xacro:arm_joint_iface joint="minsight_left_finger_joint"  interface="position" initial="$(arg qgrip)"/>
+      <xacro:arm_joint_iface joint="minsight_right_finger_joint" interface="position" initial="$(arg qgrip)" mimic_joint="minsight_left_finger_joint" mimic_multiplier="1.0"/>
+    </xacro:if>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="libgz_ros2_control-system.so"
+            name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers_yaml)</parameters>
+    </plugin>
+  </gazebo>
+
+  <!-- THE <implicitSpringDamper> TAG IS GONE, and its absence is deliberate.
+       It was a Gazebo Classic / ODE workaround: ODE integrated the URDF's
+       <dynamics damping> explicitly, which is stable only while
+       damping*dt/I < 1, and this model's smallest inertia (wrist_rot's
+       izz = 1e-5) made that limit tight enough at a 1 ms step to blow the
+       simulation to NaN. Fortress runs DART, which does not integrate joint
+       damping that way, and the tag is not part of its SDF schema - it would
+       be silently ignored. The measured Classic finding that it must be
+       applied to POSITION joints only (a velocity joint driven by
+       SetParam("vel") contended with the damper's CFM/ERP path and reported
+       exactly 0.00 effort on every joint) is a fact about ODE and does not
+       carry over. If joint damping misbehaves here, it is a new problem and
+       needs new measurements. See ROS2_PORT.md M-27. -->
+
+  <!-- ================= link materials & contact ================= -->
+  <!-- Gazebo does not read URDF <material> names, so colours are restated. -->
+  <xacro:macro name="gz_visual" params="link color">
+    <gazebo reference="${link}">
+      <material>${color}</material>
+      <selfCollide>false</selfCollide>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:gz_visual link="base_link"       color="Gazebo/DarkGrey"/>
+  <xacro:gz_visual link="base_z_link"     color="Gazebo/Grey"/>
+  <xacro:gz_visual link="base_y_link"     color="Gazebo/DarkGrey"/>
+  <xacro:gz_visual link="shoulder_y_link" color="Gazebo/Grey"/>
+  <xacro:gz_visual link="elbow_y_link"    color="Gazebo/Grey"/>
+  <xacro:gz_visual link="wrist_rot_link"  color="Gazebo/DarkGrey"/>
+  <xacro:gz_visual link="camera_link"     color="Gazebo/DarkGrey"/>
+
+  <!-- ========================================================================
+       GRIPPER SELECTION
+       ======================================================================== -->
+  <!-- Gripper type argument -->
+  <xacro:arg name="gripper_type" default="simple"/>
+
+  <!-- Gripper type argument -->
+  <xacro:arg name="gripper_type" default="simple"/>
+
+  <!-- Simple gripper (original prismatic fingers) -->
+  <xacro:if value="${'$(arg gripper_type)' == 'simple'}">
+      <!-- Simple gripper (original prismatic fingers) -->
+
+    <!-- FINGER CONTACT. Grasping a smooth 0.03 m sphere with two position-
+         controlled pads is the least reliable thing in Gazebo Classic: the
+         default mu=1 lets the fruit squirt out sideways the moment the pads
+         touch. High friction plus a soft, well-damped contact (kp finite, not
+         the 1e12 default) gives the pads a little penetration to bite on
+         instead of an impulsive bounce. minDepth keeps the solver from
+         chattering at first touch. Tuned together with the tomato model's own
+         surface block - both sides of a contact contribute. -->
+    <xacro:macro name="grip_pad" params="link">
+      <gazebo reference="${link}">
+        <material>Gazebo/Purple</material>
+        <mu1>2.0</mu1>
+        <mu2>2.0</mu2>
+        <kp>1e6</kp>
+        <kd>100.0</kd>
+        <minDepth>0.0005</minDepth>
+        <maxVel>0.0</maxVel>
+        <selfCollide>false</selfCollide>
+      </gazebo>
+    </xacro:macro>
+    <xacro:grip_pad link="left_finger_link"/>
+    <xacro:grip_pad link="right_finger_link"/>
+
+    <!-- ============= TACTILE AND FORCE SENSING (Phase 4) =============
+ 
+         THE CORRESPONDENCE TO THE REAL RIG IS STATED HERE, EXPLICITLY, because
+         these names are the only thing tying a simulated signal to a physical
+         instrument. Placed to match the hardware, not to match what is
+         convenient in SDF.
+ 
+               (dotted rules, not dashed: a double hyphen is illegal inside an
+                XML comment and xacro's expat parser rejects the whole file,
+                while `ign sdf -k` would accept it. the development notes records the trap.)
+ 
+               real hardware                     simulated here
+               .............................     ..................................
+               Strain-gauge load cell, in the    <sensor type="force_torque"> on the
+               wrist, between the roll output    FIXED joint `jaw_center_fixed`
+               and the claw body. Reads the      (wrist_rot_link -> jaw_center_link).
+               RESULTANT wrench carried by the   A force-torque sensor on a fixed
+               tool.                             joint reports exactly the
+                                               constraint wrench that joint
+                                               carries, which IS what a load cell
+                                               in that position measures.
+                                               name: wrist_load_cell
+ 
+               DM-Tac tactile sensor, one per    <sensor type="contact"> on each
+               jaw, bonded to the INNER face of  finger link, scoped to that link's
+               the pad, i.e. the surface that    own collision.
+               touches the fruit.                names: dmtac_left_pad,
+                                                    dmtac_right_pad
+ 
+         WHAT THE SIMULATION DOES NOT REPRODUCE, and it matters for any claim
+         made from these numbers. A DM-Tac is a vision-based tactile array: it
+         returns a DISTRIBUTION of normal force over the pad, plus shear, at a
+         spatial resolution the pad geometry here does not have. Fortress's
+         contact sensor returns a LIST OF CONTACT POINTS ONLY - no
+         normal, no depth, no wrench (MEASURED, D-39) - and a
+         depth each - so per-pad NORMAL FORCE is recoverable and is what
+         tactile_node publishes, while the pressure IMAGE is not. Nothing
+         downstream may claim a tactile-image result from this.
+ 
+         WHY THE LOAD CELL IS ON jaw_center_fixed AND NOT ON `gripper`.
+         `gripper` and `gripper_mimic` are the PRISMATIC finger joints. A
+         force-torque sensor there would read the finger actuator's own
+         constraint wrench - the closing force of one jaw - which is a different
+         instrument from a wrist load cell and would double-count what the
+         contact sensors already give per pad. The real load cell sits proximal
+         to both jaws and reads their resultant plus any wrist-borne load, which
+         is the fixed joint.
+ 
+         COST. Contact sensors are NOT free: the Contact system reports every
+         contact point on every scoped collision on every update, and DART runs
+         at max_step_size 0.002, i.e. 500 steps a second. Both pads are scoped
+         to ONE collision each - the finger box - rather than to the whole
+         model, which is the cheapest scoping that still catches fruit contact.
+         The measured RTF cost is reported with the Phase 4 result. -->
+ 
+       <!-- Requires <plugin ignition-gazebo-forcetorque-system> in the world.
+            ibvs_bench.world, harvest_bench.world and greenhouse_harvest.world all
+            declare it; a world that does not will load this sensor silently and
+            publish nothing, which is indistinguishable from a gripper that never
+            touches anything. -->
+       <!-- THE JOINT MUST BE PRESERVED OR THE SENSOR HAS NO TARGET.
+ 
+            MEASURED: without this tag the force_torque sensor was silently absent
+            from the converted SDF. `ign sdf -p` reported 3 sensors - the camera and the
+            two contact pads - and no wrist_load_cell, while xacro had expanded all
+            four. sdformat's URDF parser FOLDS a fixed joint's child into its
+            parent, so `jaw_center_fixed` ceased to exist and a <gazebo reference>
+            to it matched nothing. Nothing warned; the arm spawns and the load cell
+            simply never publishes, which is indistinguishable from a gripper that
+            never touches anything.
+ 
+            <preserveFixedJoint> and NOT <disableFixedJointLumping>: of the two tags
+            sdformat offers, only this one keeps the joint FIXED. The other keeps
+            the link but rewrites the joint as REVOLUTE, silently adding a degree of
+            freedom - the same trap make_detachable_sdf.py documents for the fruit
+            attach joints.
+ 
+            scripts/check_tactile.py asserts the sensor survives conversion, because
+            this failure is silent. -->
+       <gazebo reference="jaw_center_fixed">
+         <preserveFixedJoint>true</preserveFixedJoint>
+         <sensor name="wrist_load_cell" type="force_torque">
+           <!-- 200 Hz. The load cell is the only signal that can catch the force
+                TRANSIENT at first contact and at detach, and the pedicel's own
+                mode is ~34 rad/s = 5.4 Hz; 200 Hz gives ~37 samples per cycle.
+                It is well under the 500 Hz physics rate, so no sample is
+                interpolated. It is NOT tied to the camera's 6 Hz: force is not a
+                visual quantity and throttling it to the frame rate would alias the
+                transient this sensor exists to see. -->
+           <update_rate>200</update_rate>
+           <always_on>true</always_on>
+           <force_torque>
+             <!-- Report in the CHILD frame: jaw_center_link is the tool frame the
+                  grasp is expressed in, so a wrench in that frame needs no further
+                  rotation before it is compared with a jaw-frame fruit offset. -->
+             <frame>child</frame>
+             <measure_direction>parent_to_child</measure_direction>
+           </force_torque>
+         </sensor>
+       </gazebo>
+ 
+       <!-- The DM-Tac pads. `xacro` cannot template a <gazebo reference> and a
+            collision name from one parameter without the names diverging, so each
+            is written out; the collision name is the URDF->SDF convention
+            <link>_collision and is asserted by scripts/check_tactile.py. -->
+       <!-- PER-FINGER LOAD CELLS, ON THE JOINTS. MATH_SPEC (53') takes its force
+            from here, not from the contact sensors below. D-39 has the measurement:
+            Fortress 6's contact sensor publishes collision1, collision2 and
+            positions and NOTHING ELSE - normals, depths and wrenches all arrive
+            empty - so the pad force it was meant to supply was structurally zero in
+            all 24 stored runs, including one with a static 20 mm box clamped in the
+            jaws reading 11.1 N on the wrist and 0.0 N on both pads.
+ 
+            A prismatic finger joint's axial constraint force IS the normal force
+            its pad applies, and force_torque is the same sensor type as
+            wrist_load_cell, which is proven to work here.
+ 
+            THEY GO ON THE JOINT, NOT THE LINK, and that is not a detail: a
+            force_torque sensor under a <gazebo reference> to a LINK is silently
+            dropped from the converted SDF. That is the identical failure recorded
+            for wrist_load_cell above - "ign sdf -p reported 3 sensors and no
+            wrist_load_cell, while xacro had expanded all four" - and it costs a
+            whole run to notice, because the arm spawns and the sensor simply never
+            publishes. `gripper` and `gripper_mimic` are the prismatic finger
+            joints; they are actuated, so unlike jaw_center_fixed they are not
+            lumped and need no <preserveFixedJoint>. -->
+       <gazebo reference="gripper">
+         <sensor name="dmtac_left_load" type="force_torque">
+           <update_rate>200</update_rate>
+           <always_on>true</always_on>
+           <force_torque><frame>child</frame><measure_direction>child_to_parent</measure_direction></force_torque>
+         </sensor>
+       </gazebo>
+ 
+       <gazebo reference="gripper_mimic">
+         <sensor name="dmtac_right_load" type="force_torque">
+           <update_rate>200</update_rate>
+           <always_on>true</always_on>
+           <force_torque><frame>child</frame><measure_direction>child_to_parent</measure_direction></force_torque>
+         </sensor>
+       </gazebo>
+ 
+       <gazebo reference="left_finger_link">
+         <sensor name="dmtac_left_pad" type="contact">
+           <update_rate>200</update_rate>
+           <always_on>true</always_on>
+           <contact>
+             <collision>left_finger_link_collision</collision>
+           </contact>
+         </sensor>
+       </gazebo>
+       <gazebo reference="right_finger_link">
+         <sensor name="dmtac_right_pad" type="contact">
+           <update_rate>200</update_rate>
+           <always_on>true</always_on>
+           <contact>
+             <collision>right_finger_link_collision</collision>
+           </contact>
+         </sensor>
+       </gazebo>
+ 
+  </xacro:if>
+
+  <!-- Minsight slide gripper (parallel sliding tactile gripper) -->
+  <xacro:if value="${'$(arg gripper_type)' == 'minsight'}">
+
+    <!-- The minsight gripper brings its own collision, contact, and force-torque
+
+         sensors via minsight_gazebo.xacro included in the URDF. We only need
+
+         to ensure the wrist load cell is present on the minsight mount joint.
+
+         The minsight gripper macro creates its own fixed joint from parent to
+
+         gripper_base; we add the load cell on that joint. -->
+
+
+
+    <!-- Wrist load cell on the minsight mount joint (fixed joint from wrist to gripper_base) -->
+
+    <gazebo reference="minsight_mount_joint">
+
+      <preserveFixedJoint>true</preserveFixedJoint>
+
+      <sensor name="wrist_load_cell" type="force_torque">
+
+        <update_rate>200</update_rate>
+
+      <always_on>true</always_on>
+
+      <force_torque>
+
+        <frame>child</frame>
+
+        <measure_direction>parent_to_child</measure_direction>
+
+      </force_torque>
+
+      </sensor>
+
+    </gazebo>
+
+
+
+    <!-- The minsight gripper macro includes its own contact and force-torque
+
+         sensors for the tactile pads via minsight_gazebo.xacro. -->
+
+
+
+  </xacro:if>
+
+  <!-- Error check for invalid gripper_type (commented out for testing) -->
+  <!-- <xacro:unless value="${'$(arg gripper_type)' != 'simple' and '$(arg gripper_type)' != 'minsight'}">
+    <xacro:property name="invalid_gripper_type" lazy_eval="false"
+                      value="${xacro.fatal('Unknown gripper_type: $(arg gripper_type). Use simple or minsight.')}"/>
+  </xacro:unless> -->
+
+  <!-- ================= simulated Orbbec Gemini 305 ================= -->
+  <!--
+    The camera is described ONCE, in potato_arm_description/config/
+    gemini305.yaml; urdf/gemini305.urdf.xacro turns it into Fortress sensors on
+    camera_link, whose +x is out of the glass. A Gazebo camera looks down its
+    link's +x, so no extra rotation is needed: rotating +x by the camera
+    mount's Ry(-pi/2) gives the parent's +z, which is exactly
+    arm_kin.tool_axis(q) - THE CAMERA LOOKS WHERE THE GRIPPER POINTS.
+
+    WHAT IS RENDERED (D-55). The 305 is passive stereo with two colour
+    imagers and no separate RGB module; its colour stream IS the left imager
+    and its depth is registered to it. So:
+      * an rgbd_camera at the LEFT eye (+baseline/2 in y), stamped
+        camera_left_optical_frame: colour and the renderer's ground-truth
+        depth from ONE render with ONE stamp;
+      * with stereo:=true, a second camera at the RIGHT eye, stamped
+        camera_right_optical_frame, whose image stereo_image_proc matches
+        against the left one for GENUINE stereo depth.
+    The eye offsets come from the same spec baseline the URDF frames use, so
+    the render position and the TF frame cannot disagree.
+
+    THE DEPTH RANGE IS NOT CLIPPED IN THE RENDERER. The colour near plane sits
+    below the 305's operating floor, and the floor and ceiling are applied
+    downstream - by the SGBM disparity range and disparity_to_depth in stereo
+    mode, by depth_perturb's range gate otherwise - because a real stereo
+    camera does not fail to form an IMAGE below its minimum range, it fails to
+    produce a DISPARITY. Clipping the geometry would also clip the colour.
+
+    RENDER BUDGET. Resolution defaults to gemini305.yaml's sim size (half the
+    native 1280 x 800); the rate comes from the launch file. Each extra imager
+    is a full render on a Jetson that the development notes measures as camera-bound,
+    which is why stereo stays opt-in until its cost is approved (D-55).
+  -->
+  <xacro:include filename="$(find ua_ibvs_sim)/urdf/gemini305.urdf.xacro"/>
+  <xacro:arg name="cam_width"  default=""/>   <!-- empty = gemini305.yaml sim.width -->
+  <xacro:arg name="cam_height" default=""/>   <!-- empty = gemini305.yaml sim.height -->
+  <xacro:arg name="cam_rate"   default="10"/>
+  <xacro:arg name="stereo"     default=""/>   <!-- empty = gemini305.yaml sim.stereo_default -->
+  <!-- readiness T4.3: hand-eye calibration error of the rendered camera, m / rad -->
+  <xacro:arg name="hand_eye_err_xyz" default="0 0 0"/>
+  <xacro:arg name="hand_eye_err_rpy" default="0 0 0"/>
+  <!-- Base mode: fixed (original) or mobile (with holonomic plate) -->
+  <xacro:arg name="base" default="fixed"/>
+  <!-- Plate controller config (only used when base:=mobile) -->
+  <xacro:arg name="plate_controllers_yaml"
+             default="$(find ua_mobile_base)/config/plate_controllers.yaml"/>
+
+  <xacro:property name="_cam_w"
+                  value="${G305['sim']['width'] if '$(arg cam_width)' == '' else int('$(arg cam_width)')}"/>
+  <xacro:property name="_cam_h"
+                  value="${G305['sim']['height'] if '$(arg cam_height)' == '' else int('$(arg cam_height)')}"/>
+  <xacro:property name="_stereo"
+                  value="${(1 if G305['sim']['stereo_default'] else 0) if '$(arg stereo)' == '' else (1 if '$(arg stereo)' == 'true' else 0)}"/>
+
+  <xacro:gemini305_sensors prefix="gemini305" reference="camera_link"
+                           left_frame="camera_left_optical_frame"
+                           right_frame="camera_right_optical_frame"
+                           stereo="${_stereo}" width="${_cam_w}" height="${_cam_h}"
+                           update_rate="$(arg cam_rate)"
+                           err_xyz="$(arg hand_eye_err_xyz)" err_rpy="$(arg hand_eye_err_rpy)"/>
+
+  <!-- ================= HARVEST BUCKET =================
+       Mounting depends on base mode:
+         base:=fixed  -> attached to base_link (original behaviour)
+         base:=mobile -> attached to plate_top (handled in mobile_plate.xacro)
+       This macro is called conditionally below. -->
+  <xacro:arg name="use_base_bucket" default="true"/>
+  <xacro:arg name="bucket_x" default="0.1226"/>
+  <xacro:arg name="bucket_y" default="-0.2628"/>
+  <xacro:arg name="bucket_z" default="0.0"/>
+  <xacro:arg name="bucket_yaw" default="0.0"/>
+  <xacro:arg name="bucket_inner_radius" default="0.089"/>
+  <xacro:arg name="bucket_inner_radius_rim" default="0.114"/>
+  <xacro:arg name="bucket_height" default="0.110"/>
+  <xacro:arg name="bucket_wall_thickness" default="0.006"/>
+  <xacro:arg name="bucket_mass" default="0.5"/>
+
+  <xacro:macro name="harvest_bucket" params="parent x y z yaw inner_r inner_r_rim height wall_thick mass">
+    <link name="bucket_link">
+      <visual name="bucket_floor_visual">
+        <origin xyz="0 0 ${height/2}" rpy="0 0 0"/>
+        <geometry><box size="${2 * (inner_r_rim + wall_thick)} ${2 * (inner_r_rim + wall_thick)} ${wall_thick}"/></geometry>
+        <material name="harvest_bucket_green"><color rgba="0.16 0.42 0.22 1"/></material>
+      </visual>
+      <!-- D-82: the floor is a square plate under the square walls. It was a
+           disc of radius inner_r + wall_thick (0.095 m) inside walls whose
+           inner faces sit inner_r_rim (0.114 m) out, which left open gaps at
+           the floor's edge: MEASURED 2026-11-02, a fruit released 3 mm from
+           the bucket centre came to rest 0.118 m off centre and fell through,
+           0.30 m below the bucket base. -->
+      <collision name="bucket_floor_collision">
+        <origin xyz="0 0 ${height/2}" rpy="0 0 0"/>
+        <geometry><box size="${2 * (inner_r_rim + wall_thick)} ${2 * (inner_r_rim + wall_thick)} ${wall_thick}"/></geometry>
+        <surface>
+          <friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction>
+          <contact><ode><kp>400000</kp><kd>200</kd><min_depth>0.0005</min_depth><max_vel>0</max_vel></ode></contact>
+        </surface>
+      </collision>
+      <inertial>
+        <mass value="${mass * 0.3}"/>
+        <origin xyz="0 0 ${height/2}" rpy="0 0 0"/>
+        <inertia ixx="${mass * 0.3 * (inner_r + wall_thick)**2 / 2}" ixy="0" ixz="0"
+                 iyy="${mass * 0.3 * (inner_r + wall_thick)**2 / 2}" iyz="0"
+                 izz="${mass * 0.3 * (inner_r + wall_thick)**2 / 2}"/>
+      </inertial>
+    </link>
+
+    <xacro:macro name="bucket_wall" params="name x y yaw">
+      <link name="${name}">
+        <visual name="${name}_visual">
+          <origin xyz="${x} ${y} ${height/2}" rpy="0 0 ${yaw}"/>
+          <geometry><box size="${2 * (inner_r_rim + wall_thick/2)} ${wall_thick} ${height}"/></geometry>
+          <material name="harvest_bucket_green"/>
+        </visual>
+        <collision name="${name}_collision">
+          <origin xyz="${x} ${y} ${height/2}" rpy="0 0 ${yaw}"/>
+          <geometry><box size="${2 * (inner_r_rim + wall_thick/2)} ${wall_thick} ${height}"/></geometry>
+          <surface>
+            <friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction>
+            <contact><ode><kp>400000</kp><kd>200</kd><min_depth>0.0005</min_depth><max_vel>0</max_vel></ode></contact>
+          </surface>
+        </collision>
+        <inertial>
+          <mass value="${mass * 0.175}"/>
+          <origin xyz="${x} ${y} ${height/2}" rpy="0 0 ${yaw}"/>
+          <inertia ixx="${mass * 0.175 * height**2 / 12}" ixy="0" ixz="0"
+                   iyy="${mass * 0.175 * (2*(inner_r_rim+wall_thick/2))**2 / 12}" iyz="0"
+                   izz="${mass * 0.175 * (2*(inner_r_rim+wall_thick/2))**2 / 12}"/>
+        </inertial>
+      </link>
+      <joint name="${name}_joint" type="fixed">
+        <parent link="bucket_link"/>
+        <child link="${name}"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </joint>
+    </xacro:macro>
+
+    <xacro:bucket_wall name="bucket_wall_0" x="0" y="${inner_r_rim + wall_thick/2}" yaw="0"/>
+    <xacro:bucket_wall name="bucket_wall_1" x="${-(inner_r_rim + wall_thick/2)}" y="0" yaw="${PI/2}"/>
+    <xacro:bucket_wall name="bucket_wall_2" x="0" y="${-(inner_r_rim + wall_thick/2)}" yaw="0"/>
+    <xacro:bucket_wall name="bucket_wall_3" x="${inner_r_rim + wall_thick/2}" y="0" yaw="${PI/2}"/>
+
+    <joint name="base_to_bucket" type="fixed">
+      <parent link="${parent}"/>
+      <child link="bucket_link"/>
+      <origin xyz="${x} ${y} ${z}" rpy="0 0 ${yaw}"/>
+    </joint>
+
+    <gazebo reference="bucket_link">
+      <selfCollide>false</selfCollide>
+      <mu1>0.8</mu1><mu2>0.8</mu2>
+    </gazebo>
+    <xacro:macro name="bucket_wall_gazebo" params="name">
+      <gazebo reference="${name}">
+        <selfCollide>false</selfCollide>
+        <mu1>0.8</mu1><mu2>0.8</mu2>
+      </gazebo>
+    </xacro:macro>
+    <xacro:bucket_wall_gazebo name="bucket_wall_0"/>
+    <xacro:bucket_wall_gazebo name="bucket_wall_1"/>
+    <xacro:bucket_wall_gazebo name="bucket_wall_2"/>
+    <xacro:bucket_wall_gazebo name="bucket_wall_3"/>
+  </xacro:macro>
+
+  <!-- Mount bucket on base_link ONLY when base:=fixed.
+       When base:=mobile, mobile_plate.xacro mounts it on plate_top via
+       <xacro:bucket_mount_on_plate/>. -->
+  <xacro:if value="${'$(arg base)' == 'fixed' and '$(arg use_base_bucket)' == 'true'}">
+    <xacro:harvest_bucket parent="base_link"
+                          x="$(arg bucket_x)" y="$(arg bucket_y)" z="$(arg bucket_z)" yaw="$(arg bucket_yaw)"
+                          inner_r="$(arg bucket_inner_radius)" inner_r_rim="$(arg bucket_inner_radius_rim)"
+                          height="$(arg bucket_height)" wall_thick="$(arg bucket_wall_thickness)"
+                          mass="$(arg bucket_mass)"/>
+  </xacro:if>
+
+</robot>

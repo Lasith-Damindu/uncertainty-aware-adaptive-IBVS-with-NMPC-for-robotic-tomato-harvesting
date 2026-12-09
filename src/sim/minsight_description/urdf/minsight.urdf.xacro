@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<!-- Minsight fingertip tactile sensor.
+     Frames: <prefix>base  -> mounting face (z up, coincident with the flange bottom)
+             <prefix>tip   -> apex of the sensing dome
+             <prefix>camera_optical -> internal camera, looking +z (up the dome)
+     Units: metres. Mesh origin is the flange bottom, y-up in the exported GLB,
+     so the visual is rotated -90 deg about x to become ROS z-up. -->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="minsight">
+
+  <xacro:property name="mesh_pkg" value="package://minsight_description/meshes"/>
+
+  <!-- true-scale dimensions, metres -->
+  <xacro:property name="flange_r"   value="0.0128"/>
+  <xacro:property name="body_h"     value="0.0090"/>   <!-- flange + base body -->
+  <xacro:property name="dome_r"     value="0.0118"/>
+  <xacro:property name="total_h"    value="0.0420"/>
+  <xacro:property name="mass"       value="0.021"/>    <!-- 21 g assembled -->
+
+  <xacro:macro name="minsight" params="prefix:='' parent:='world' *origin use_gazebo:=true topic_ns:='minsight'">
+
+    <joint name="${prefix}mount_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child  link="${prefix}base"/>
+      <xacro:insert_block name="origin"/>
+    </joint>
+
+    <link name="${prefix}base">
+      <visual>
+        <origin xyz="0 0 0" rpy="${-pi/2} 0 0"/>
+        <geometry><mesh filename="${mesh_pkg}/minsight_sensor.glb" scale="1 1 1"/></geometry>
+      </visual>
+
+      <!-- primitive collision: dome + base cylinder (cheap and stable in contact) -->
+      <collision name="${prefix}base_collision">
+        <origin xyz="0 0 ${body_h/2}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${flange_r}" length="${body_h}"/></geometry>
+      </collision>
+      <collision name="${prefix}shaft_collision">
+        <origin xyz="0 0 ${body_h + 0.0063}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${dome_r}" length="0.0126"/></geometry>
+      </collision>
+      <collision name="${prefix}dome_collision">
+        <origin xyz="0 0 ${total_h - dome_r}" rpy="0 0 0"/>
+        <geometry><sphere radius="${dome_r}"/></geometry>
+      </collision>
+
+      <inertial>
+        <origin xyz="0 0 0.017" rpy="0 0 0"/>
+        <mass value="${mass}"/>
+        <inertia ixx="3.1e-6" ixy="0.0" ixz="0.0" iyy="3.1e-6" iyz="0.0" izz="1.6e-6"/>
+      </inertial>
+    </link>
+
+    <!-- apex of the sensing surface: the natural TCP for contact tasks -->
+    <link name="${prefix}tip"/>
+    <joint name="${prefix}tip_joint" type="fixed">
+      <parent link="${prefix}base"/>
+      <child  link="${prefix}tip"/>
+      <origin xyz="0 0 ${total_h}" rpy="0 0 0"/>
+    </joint>
+
+    <!-- internal camera (MISUMI YD-B31111LH), optical frame looks along +z -->
+    <link name="${prefix}camera_optical"/>
+    <joint name="${prefix}camera_joint" type="fixed">
+      <parent link="${prefix}base"/>
+      <child  link="${prefix}camera_optical"/>
+      <origin xyz="0 0 0.0114" rpy="0 0 0"/>
+    </joint>
+
+    <xacro:if value="${use_gazebo}">
+      <xacro:include filename="$(find minsight_description)/urdf/minsight.gazebo.xacro"/>
+      <xacro:minsight_gazebo prefix="${prefix}" topic_ns="${topic_ns}"/>
+    </xacro:if>
+
+  </xacro:macro>
+</robot>

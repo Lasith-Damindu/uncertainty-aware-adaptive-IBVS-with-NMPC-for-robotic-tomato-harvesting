@@ -1,0 +1,231 @@
+# Residual RL constants. NOTHING in src/ may carry one of these as a literal
+# (the development notes, "Config convention"): everything loads from here at runtime, and
+# the loaded dict is written verbatim into every checkpoint and every result
+# file, so a number can always be traced back to the constants that produced it.
+#
+# Where a value is a COPY of one that is normative elsewhere, it carries a
+# `source:` pointing at the file that owns it. Those are copied rather than
+# imported only where the training run must be reproducible from this file
+# alone; the runtime code still prefers the owning module (see
+# base_policy.limits(), which reads potato_arm_sim.vs_common.LIMITS directly
+# and never this file).
+#
+# Provenance for every `source: measured` entry is the document named. There
+# are no unattributed tuning numbers here: an entry with no source is one this
+# project chose, and is marked `source: chosen` with the reason.
+
+meta:
+  spec: docs/ua_ibvs/RESIDUAL_RL.md
+  schema_version: 1
+
+# ---------------------------------------------------------------- base policy
+base:
+  # Which model-based controller the residual corrects. The residual is
+  # defined against the INTERFACE, not against a particular controller, so
+  # this flag is the whole difference between the two arms.
+  #   ibvs  - the adaptive/classical IBVS law, available today
+  #   nmpc  - the NMPC layer; raises NotImplementedError until the Phase 4a
+  #           acados go/no-go passes (D-14). It does NOT silently fall back.
+  kind: ibvs
+
+  ibvs:
+    lambda_: 0.6            # source: potato_arm_sim/scripts/ibvs_node.py ~lambda
+    damping: 0.04           # source: ibvs_node.py ~damping (Levenberg-Marquardt)
+    step_frac: 0.5          # source: ibvs_node.py ~step_frac; caps commanded
+                            # image motion at this fraction of the fruit's own
+                            # apparent radius per frame. Scale-free by design.
+    pregrasp_jaw_dist_m: 0.065   # source: ibvs_node.py ~pregrasp_jaw_dist_m
+    fruit_radius_m: cultivar     # source: the cultivar's d_eq/2, resolved by
+                                 # config._resolve_cultivar (readiness T1.6;
+                                 # this was a 0.020 literal). NOMINAL: the env
+                                 # randomises the TRUE radius around it, which
+                                 # is what H5's size assumption costs
+    radius_bias_px: 0.95    # source: measured, docs/ua_ibvs/DESIGN.md 3.1
+                            # r_blob = 1.011*r_geom - 0.945 px, residual 0.21 px
+    roll_gain: 1.5          # source: ibvs_node.py ~roll_gain
+    grasp_roll_rad: 0.0     # source: ibvs_node.py ~grasp_roll_rad
+    roll_feedforward: true  # source: ibvs_node.py ~roll_feedforward
+    gripper_len_m: null     # null -> potato_arm_kinematics.arm_kin.GRIPPER_LEN_DEFAULT
+
+# ------------------------------------------------------------------ residual
+residual:
+  # a in [-1,1]^5 from the policy; the applied correction is
+  #     u_res = alpha * u_res_max * a          (elementwise)
+  # u_res_max is a FRACTION of the rig's own joint-rate ceiling, so the
+  # residual is bounded in the same units the base controller is bounded in
+  # and the bound moves with the rig rather than being an independent number.
+  u_res_frac: 0.25          # source: chosen. 25% authority. Large enough to
+                            # correct a model error, small enough that the
+                            # base controller still explains the trajectory.
+                            # H13 tests whether the learned optimum saturates
+                            # this bound -- if it does, the BASE is wrong and
+                            # the residual is hiding it.
+  alpha_deploy: 1.0         # scale at inference. Ramp from 0 on first contact
+                            # with new hardware; alpha=0 is provably baseline.
+  alpha_ramp_steps: 20000   # source: chosen. Linear 0->1 over training, so
+                            # early exploration cannot destroy the base
+                            # trajectory before the critic has any signal.
+  zero_outside_servo: true  # residual is IDENTICALLY zero unless the FSM is
+                            # in SERVO. PREDICT/RECOVER/HALT stay exactly the
+                            # base controller -- HALT is the safety argument.
+
+# ------------------------------------------------------------------- limits
+# Enforced AFTER the residual is added, on the summed command. The policy
+# never sees an un-projected command, so it cannot learn to exploit one.
+limits:
+  u_max_rad_s: 0.4          # source: docs/ua_ibvs/DESIGN.md 3.5 -- the rig's
+                            # max_joint_rate, 0.02 rad/tick * 20 Hz. NOT the
+                            # MATH_SPEC nmpc.u_max_rad_s of 1.0, which is the
+                            # spec's number for a different rig.
+  sigma_min_threshold: 2.0  # px/rad. source: measured, D-07. Live gate; the
+                            # measured range is 6.6 (home) to 9.3 (elbow back).
+  fov_margin_px: 20.0       # source: src/ua_ibvs_control/config/math_spec_defaults.yaml
+  occlusion_latch_m: 0.12   # source: ibvs_node.py ~occlusion_latch_m
+  stereo_floor_m: sensor    # source: gemini305.yaml range.operating_min_m,
+                            # resolved by config.load() (D-55). Below this the
+                            # camera gives no depth and range comes from radius.
+  dt_clamp_s: [0.016667, 0.5]   # source: DESIGN.md 6.1. 1/60 .. 0.5 s.
+                                # dt is MEASURED, never 1/rate_hz.
+
+# --------------------------------------------------------------- image / rig
+image:
+  # ALL `sensor`: derived by config.load() from gemini305.yaml -- the
+  # simulated Gemini 305's render size and colour HFOV, through the same
+  # pinhole relation the renderer applies (D-55). Used ONLY to build the
+  # training env's nominal K; the live node takes K from camera_info and never
+  # a literal (D-01). The previous camera's values were MEASURED from its
+  # depth cloud; re-measure the 305's the same way before an R1 comparison.
+  width: sensor
+  height: sensor
+  fx: sensor
+  fy: sensor
+  cx: sensor
+  cy: sensor
+
+# ------------------------------------------------------------------ episode
+episode:
+  max_steps: 120            # at the measured 6.07 Hz camera rate this is
+                            # ~20 s of wall clock, about 4x the converged
+                            # baseline settling time.
+  pixel_tol: 6.0            # source: ibvs_node.py ~pixel_tol
+  radius_tol_px: 3.0        # source: ibvs_node.py ~radius_tol_px
+  settle_ticks: 6           # source: ibvs_node.py ~settle_ticks. Six
+                            # INDEPENDENT frames -- a transient satisfied the
+                            # old two-measurement gate and declared CONVERGED
+                            # 20 mm below the fruit.
+
+# ------------------------------------------------------------ randomisation
+# Domain randomisation. Every entry is a range the RIG has actually been
+# observed in, or is marked `source: chosen` where no measurement exists yet.
+# A range invented to make training easy is a sim-to-real gap with a delay
+# fuse in it, so each one names where it came from.
+randomise:
+  fruit_xyz_m:              # target position in base_link, uniform in a box
+    x: [0.16, 0.26]         # source: chosen, inside the arm's 0.285 m reach
+    y: [-0.09, 0.09]        # source: chosen
+    z: [0.10, 0.24]         # source: chosen
+  fruit_radius_rel: [0.8, 1.3]     # x the nominal -> randomise.fruit_radius_m.
+                                   # The spread chosen around the former 0.020
+                                   # nominal ([0.016, 0.026] m), kept relative
+                                   # (readiness T1.6). It is -20 %/+30 %, not
+                                   # the +-30 % this comment used to claim. The
+                                   # controller still assumes nominal, which
+                                   # is the point.
+  start_standoff_m: [0.08, 0.20]   # source: chosen. Jaw distance to the
+                                   # fruit at episode start. The goal is
+                                   # 0.065 m (pregrasp_jaw_dist_m), so this
+                                   # spans "nearly there" to "a long way out"
+                                   # and the policy sees both regimes.
+  q0_jitter_rad: 0.15       # source: chosen. Start-pose jitter, per joint.
+                            # At this arm's scale 0.15 rad is tens of pixels
+                            # of image error, so t=0 is never already
+                            # converged.
+  pixel_noise_px: [0.0, 1.5]       # source: chosen. Detector centroid jitter.
+  radius_noise_px: [0.0, 1.0]      # source: chosen.
+  depth_sigma_m: [0.002, 0.030]    # source: math_spec_defaults uncertainty
+                                   # (the spec's own depth_noise model, not the
+                                   # camera's; see sim_params.yaml for that);
+                                   # upper end is the perturbed-depth stream
+                                   # the controller is required to subscribe
+                                   # to (the development notes: never image_raw).
+  dropout_prob: [0.0, 0.25]        # source: chosen. Per-frame detection miss.
+  dt_s: [0.12, 0.30]               # source: measured. 6.07 Hz nominal camera
+                                   # rate with the observed jitter; the loop
+                                   # has been seen at 4 Hz under load.
+  fruit_drift_m_per_s: [0.0, 0.010]  # wind / truss sway. source: chosen; the
+                                     # ua_ibvs_sim disturbance_manager is the
+                                     # measured version of this and supersedes
+                                     # it at fine-tune time.
+
+# -------------------------------------------------------------- observation
+observation:
+  # Scales that turn physical quantities into O(1) network inputs. Each is a
+  # TYPICAL MAGNITUDE of that quantity on this rig, not a free knob: changing
+  # one changes what the network sees, so a checkpoint trained under one set
+  # is not valid under another. That is why the checkpoint stores the config
+  # hash and policy_io refuses to load it silently against a different one.
+  e_r_floor_px: 1.0
+  e_norm_scale_px: 50.0
+  radius_scale_px: 50.0     # source: TYPICAL MAGNITUDE, kept at 50 so the
+                            # network input is unchanged. Its old derivation
+                            # (348.68*0.020/0.155 = 45 px) used a superseded
+                            # camera and prior; with fx 298.4 and R 27.35 mm it
+                            # is 298.4*0.02735/0.155 = 52.7 px (readiness T1.6).
+  depth_scale_m: 0.30
+  sigma_z_scale_m: 0.05
+  sigma_min_scale: 10.0     # source: measured, D-07. sigma_min(L_s J_r) ran
+                            # 6.6 (home) to 9.3 (elbow back) px/rad.
+  cond_log10_scale: 4.0     # source: measured. cond(L J) 172 healthy, 3400
+                            # on the divergent run of DESIGN.md 3.2.
+  miss_tolerance: 3         # source: ibvs_node.py ~miss_tolerance
+
+# ------------------------------------------------------------------- reward
+# Deliberately the NMPC stage cost of DESIGN.md 3.5 plus the terms that cost
+# function cannot express (success, constraint contact, residual size). The
+# residual then optimises the SAME objective the model-based layer claims to,
+# and a difference in outcome is a difference in optimisation, not in goal.
+reward:
+  w_feature: 1.0            # ||e_hat||^2, e normalised by image size and r*
+  w_input: 0.01             # ||u/u_max||^2       <- DESIGN.md R = 1.0e-2
+  w_input_rate: 0.1         # ||du/u_max||^2      <- DESIGN.md S = 1.0e-1
+  w_residual: 0.05          # ||a||^2. THE residual-RL term: it prices staying
+                            # near the base controller, so the policy has to
+                            # earn every departure from it.
+  w_fov: 10.0               # per unit of normalised FOV margin violated
+  w_singular: 5.0           # per unit of (sigma_thresh - sigma_min)/sigma_thresh
+  w_time: 0.02              # per step, so faster convergence is preferred
+  r_success: 20.0           # terminal, on the settle gate above
+  r_failure: 20.0           # terminal, subtracted: FOV exit or limit contact
+
+# ---------------------------------------------------------------------- SAC
+sac:
+  hidden: [256, 256]
+  gamma: 0.99
+  tau: 0.005
+  lr_actor: 3.0e-4
+  lr_critic: 3.0e-4
+  lr_alpha: 3.0e-4
+  batch_size: 256
+  replay_capacity: 400000
+  start_steps: 5000         # uniform-random ACTIONS (i.e. random residuals on
+                            # top of a working base controller -- never a
+                            # random arm) before the policy takes over
+  update_every: 1
+  updates_per_step: 1
+  target_entropy_scale: 1.0 # target entropy = -scale * action_dim
+  init_log_alpha: -2.0      # ~0.135; SAC's own entropy tuner moves it
+  grad_clip_norm: 10.0
+  device: cpu               # A 2x256 MLP. On the Xavier the GPU is contended
+                            # with Gazebo's camera rendering (the development notes), and
+                            # the copy costs more than the matmul saves.
+                            # Measure before changing this.
+
+# ------------------------------------------------------------------ training
+train:
+  total_steps: 300000
+  n_envs: 16
+  eval_every: 10000
+  eval_episodes: 40
+  seed: 0
+  log_every: 1000
+  checkpoint_every: 25000

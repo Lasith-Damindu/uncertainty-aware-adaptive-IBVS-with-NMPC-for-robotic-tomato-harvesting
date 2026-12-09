@@ -1,0 +1,306 @@
+# ros_gz_bridge topic map for the IBVS benchmark.
+#
+# WHY THIS FILE EXISTS AT ALL. Under Gazebo Classic each sensor carried a ROS
+# plugin that published straight onto a ROS topic, and the topic NAME was a
+# field in the plugin block. Fortress sensors publish on gz-transport instead,
+# and a separate bridge process carries chosen topics into ROS. So the naming
+# that used to live in the URDF lives here.
+#
+# THE CAMERA IS AN ORBBEC GEMINI 305 (DESIGN_DECISIONS D-55), and its ROS-side
+# names describe what each stream IS on that device, so a consumer cannot wire
+# a controller to the ground truth by picking the obvious name:
+#
+#   /gemini305/color/*      the left colour imager (the 305's colour stream)
+#   /gemini305/depth_gt/*   the RENDERER's exact depth, registered to colour.
+#                           A reference for instruments; never a perception
+#                           input (depth_perturb and the stereo matcher are).
+#   /gemini305/right/*      the right imager, ONLY with stereo:=true, from
+#                           config/gz_bridge_stereo.yaml.
+#
+# The port-era names were kept "unchanged from ROS 1, on purpose" for as long
+# as the camera was unchanged (ROS2_PORT.md M-12); a new camera is exactly the
+# change that has to move every reference at once, and D-55 moved them.
+#
+# Direction:
+#   GZ_TO_ROS   simulator -> ROS      (sensors, clock, ground truth)
+#   ROS_TO_GZ   ROS -> simulator      (commands)
+#   BIDIRECTIONAL                     (avoid: it makes loops easy to create)
+
+# ---------------------------------------------------------------- clock
+# Bridge the world's clock explicitly. Gazebo may leave its global /clock
+# silent when another publisher exists; the world-specific topic remains the
+# clock for the SDF world named ibvs_bench.
+- ros_topic_name: "/clock"
+  gz_topic_name: "/world/ibvs_bench/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "ignition.msgs.Clock"
+  direction: GZ_TO_ROS
+
+# ------------------------------------------------------ Gemini 305 colour
+- ros_topic_name: "/gemini305/color/image_raw"
+  gz_topic_name: "/gemini305/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "ignition.msgs.Image"
+  direction: GZ_TO_ROS
+
+# The intrinsics Fortress DOES publish, unlike Classic. camera_info_node.py
+# probes for this and only synthesises when it is absent; see
+# DESIGN_DECISIONS.md D-01/D-15.
+- ros_topic_name: "/gemini305/color/camera_info"
+  gz_topic_name: "/gemini305/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "ignition.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+# The ground-truth DEPTH stream's intrinsics. A Fortress rgbd_camera publishes
+# ONE camera_info for the sensor, and its depth image is registered to the
+# colour frame, so the same message is the correct answer for both topics.
+# Bridging it twice is what stops camera_info_node having to synthesise the
+# depth intrinsics -- which it will otherwise do, correctly but loudly, and
+# record as "depth=synthesised" in every episode's metadata.
+- ros_topic_name: "/gemini305/depth_gt/camera_info"
+  gz_topic_name: "/gemini305/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "ignition.msgs.CameraInfo"
+  direction: GZ_TO_ROS
+
+# ------------------------------------------------ Gemini 305 depth (truth)
+# 32FC1 metres. The RENDERER's depth: no noise, no range limit, no matching
+# gaps. depth_perturb turns it into the perception depth when stereo is off;
+# with stereo on, the perception depth is stereo_image_proc's and this stays
+# the reference stereo_depth_audit and occlusion_meter compare against.
+# Controller code must never read it (the development notes).
+- ros_topic_name: "/gemini305/depth_gt/image_raw"
+  gz_topic_name: "/gemini305/depth_image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "ignition.msgs.Image"
+  direction: GZ_TO_ROS
+
+# /gemini305/points IS DELIBERATELY NOT BRIDGED. The point cloud was, once,
+# and it cost the depth stream.
+#
+# MEASURED on this machine with the camera D-55 replaced, arm:=potato_arm,
+# RTF 0.135. Ahead of the bridge the rgbd_camera emits all three of its
+# streams in lockstep -- colour, depth and points each delivered 16 messages in
+# the same 20 s window. Behind the bridge:
+#
+#     colour image_raw   6.02 Hz   (nominal)
+#     depth image_raw    2.41 Hz   (60% of frames lost)
+#
+# Co-stamped pairs still carried IDENTICAL stamps and depth actually arrived
+# 31.7 ms BEFORE its RGB partner, so this was never a skew or an ordering
+# problem: two RGB frames in three simply had no depth partner at all, and
+# tomato_detector._depth_for then fell back to the adjacent render -- which is
+# why the reported skew was always EXACTLY one frame period, 0.166 s, and never
+# 0.332 or 0.
+#
+# At 640x360 a PointCloudPacked frame was ~3.7 MB against depth's 921 kB and
+# RGB's 691 kB, i.e. about 70% of the bridge's image payload -- deserialised,
+# converted and republished for NOBODY: the cloud topic reported
+# "Subscription count: 0" with the full pipeline up.
+#
+# Nothing in this workspace consumes a point cloud. If a cloud is ever needed,
+# add this entry back and re-measure the depth rate in the same breath -- the
+# two are coupled through the bridge, and that coupling is the whole reason
+# this note is here. The same coupling is why the right imager's stream lives
+# in a separate file that only stereo runs load.
+
+# --------------------------------------------------------- link wrench
+# ROS -> GZ. The world's ApplyLinkWrench system re-applies a PERSISTENT wrench
+# on every update until it is replaced or cleared, which is the same held-value
+# semantics libgazebo_ros_force.so had under Classic -- including the part that
+# bites: silence means "keep pushing", never "stop".
+#
+# THIS IS NO LONGER THE WIND. The Ornstein-Uhlenbeck gust that drove this topic
+# was removed in D-32, because a persistent wrench accumulates and the
+# clear-then-set it therefore needs is unordered and drops. The ENTRY STAYS,
+# and removing it would break two things that are not wind:
+#
+#   * check_sim's `fruit is compliant` probe, which applies ONE fixed 2.0 N
+#     wrench and measures pedicel deflection and recovery. It is the only
+#     instrument that verifies <spring_stiffness> is live under DART.
+#   * gz_services.set_wrench / clear_wrench, which abscission_node's release
+#     path documents against.
+#
+# Neither clears-then-sets at a loop rate, so neither is exposed to the hazard
+# that removed the gust.
+#
+# MEASURED, not assumed: Fortress 6 has NO /world/<w>/wrench SERVICE (that
+# arrives in Garden). `ign service -l` on this install lists control, create,
+# remove, set_pose, light_config and no wrench at all, which is why the wind
+# goes over a topic rather than through gz_services. See ROS2_PORT.md M-17.
+- ros_topic_name: "/world/ibvs_bench/wrench/persistent"
+  gz_topic_name: "/world/ibvs_bench/wrench/persistent"
+  ros_type_name: "ros_gz_interfaces/msg/EntityWrench"
+  gz_type_name: "ignition.msgs.EntityWrench"
+  direction: ROS_TO_GZ
+
+# --------------------------------------------------------- link poses
+# GZ -> ROS, as a TFMessage on a topic of OUR OWN, deliberately NOT /tf.
+#
+# The harness needs the fruit's world position to place the occluder and to
+# measure the pedicel's response. Reading it with `ign topic -e` costs a
+# subprocess per sample, which at RTF 0.05 is far too slow to catch a 15.6 Hz
+# transient.
+#
+# It does not go on /tf because robot_state_publisher already owns that tree
+# from `world` down through the arm. Publishing the simulator's own
+# world->link poses there too would give several frames two parents, and tf2
+# resolves that by silently preferring whichever arrived last.
+- ros_topic_name: "/sim/link_poses"
+  gz_topic_name: "/world/ibvs_bench/dynamic_pose/info"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "ignition.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+# The SAME poses, from the topic that carries EVERY entity rather than only
+# the moving ones.
+#
+# MEASURED, and it cost a failing acceptance check to find: dynamic_pose/info
+# publishes only entities that are in motion, so a fruit hanging at rest -
+# which is exactly its state when the check reads the baseline it will measure
+# deflection against - never appears on it at all. pose/info carries
+# everything, at a lower rate.
+#
+# Both are bridged and both are used: pose/info to find the resting position,
+# dynamic_pose/info to sample the transient fast enough to catch a 15.6 Hz
+# ring-down.
+- ros_topic_name: "/sim/link_poses_all"
+  gz_topic_name: "/world/ibvs_bench/pose/info"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "ignition.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+# ROS -> GZ. Removes every persistent wrench on a link.
+#
+# STILL REQUIRED AFTER D-32. It used to be justified by the wind loop, which
+# had to clear before each set because persistent wrenches ACCUMULATE rather
+# than replace (measured; see gz_services.set_wrench). The gust is gone, but
+# clearing is not optional for what remains: a zero-force wrench leaves the
+# link registered and DEFLECTED, so only a clear releases it. check_sim's
+# compliance probe depends on that to measure recovery, and it is how
+# gz_services returns any link to a known state.
+#
+# It is a bridged topic rather than an `ign service` call because Fortress 6
+# has no wrench service at all -- measured; `ign service -l` lists control,
+# create, remove, set_pose and light_config. See ROS2_PORT.md M-17.
+- ros_topic_name: "/world/ibvs_bench/wrench/clear"
+  gz_topic_name: "/world/ibvs_bench/wrench/clear"
+  ros_type_name: "ros_gz_interfaces/msg/Entity"
+  gz_type_name: "ignition.msgs.Entity"
+  direction: ROS_TO_GZ
+
+# ------------------------------------------------- tactile and force (Phase 4)
+# GZ -> ROS. The gripper's load cell and its two DM-Tac pads. See
+# potato_arm_gazebo.xacro for the correspondence to the real rig's hardware and
+# for why the load cell sits on `jaw_center_fixed`.
+#
+# THE GZ TOPIC NAMES ARE NOT GUESSED. Fortress derives a sensor topic from the
+# scoped entity path, so they depend on the MODEL name the arm is spawned under
+# (`robovam_sim`, from bringup.launch.py's `create -name robovam_sim`) as well
+# as on the link/joint and sensor names. If the arm is ever renamed, these move
+# with it and nothing warns: a bridge whose gz side does not exist simply never
+# publishes, which is indistinguishable from a gripper that never touches
+# anything. scripts/check_tactile.py asserts all three are live.
+- ros_topic_name: "/gripper/wrist_wrench"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/joint/jaw_center_fixed/sensor/wrist_load_cell/forcetorque"
+  ros_type_name: "geometry_msgs/msg/WrenchStamped"
+  gz_type_name: "ignition.msgs.Wrench"
+  direction: GZ_TO_ROS
+
+# PER-FINGER LOAD CELLS -- the source of MATH_SPEC (53'). The contact bridges
+# below are KEPT but they carry no force: Fortress 6 publishes collision1,
+# collision2 and positions only, with normals/depths/wrenches empty (MEASURED
+# on the raw gz topic, bridge bypassed -- D-39). These two carry the force.
+- ros_topic_name: "/gripper/left/load"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/joint/gripper/sensor/dmtac_left_load/forcetorque"
+  ros_type_name: "geometry_msgs/msg/WrenchStamped"
+  gz_type_name: "ignition.msgs.Wrench"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/gripper/right/load"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/joint/gripper_mimic/sensor/dmtac_right_load/forcetorque"
+  ros_type_name: "geometry_msgs/msg/WrenchStamped"
+  gz_type_name: "ignition.msgs.Wrench"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/gripper/left/contacts"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/link/left_finger_link/sensor/dmtac_left_pad/contact"
+  ros_type_name: "ros_gz_interfaces/msg/Contacts"
+  gz_type_name: "ignition.msgs.Contacts"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/gripper/right/contacts"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/link/right_finger_link/sensor/dmtac_right_pad/contact"
+  ros_type_name: "ros_gz_interfaces/msg/Contacts"
+  gz_type_name: "ignition.msgs.Contacts"
+  direction: GZ_TO_ROS
+
+# THE 32 ABSCISSION JOINT ANGLES. abscission_node decides detachment from the
+# MOMENT at the knuckle, M = k_knuckle * |theta|, and theta is a joint angle --
+# it cannot be inferred from the fruit's displacement on this rig. MEASURED: the
+# compliance is shared with the truss joint pj1, which saturates at exactly its
+# +/-1.5 rad limit while the knuckle is still at ~3% of its own, so past
+# saturation the structure is rigid, force rises with NO further displacement,
+# and a stretch-based estimate reads no change exactly where detachment happens.
+# See D-43 step (b).
+#
+# The scaffold's JointStatePublisher is restricted to these 32 joints by
+# make_single_plant.py; it does not publish the other 87. `ignition.msgs.Model`
+# is what that system emits, and ros_gz_bridge maps it to sensor_msgs/JointState.
+- ros_topic_name: "/plant/joint_states"
+  gz_topic_name: "/world/ibvs_bench/model/single_plant/joint_state"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "ignition.msgs.Model"
+  direction: GZ_TO_ROS
+
+# The same 20 joints on the GREENHOUSE plant. Both entries exist because the
+# scene selects the model and only one world runs at a time; the bridge for the
+# absent one simply never publishes. Without this, `scene:=bio
+# world:=greenhouse_harvest.world` gets no knuckle angles, abscission_node
+# correctly refuses to detach, and no pick on that scene can complete.
+- ros_topic_name: "/plant/joint_states"
+  gz_topic_name: "/world/ibvs_bench/model/tomato_plant_aoc/joint_state"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "ignition.msgs.Model"
+  direction: GZ_TO_ROS
+
+# THE IN-SIMULATION BREAK CHECK (v6 step 1). harvest::PedicelBreak, one per
+# fruit, checks the envelope every physics step once abscission_node_enhanced
+# arms it (break_eval sim). Names are fruit_field.ABSCISSION_ARM_TOPIC /
+# ABSCISSION_STATE_TOPIC; test_pedicel_break_wiring checks they match.
+# QUEUES 256, not the default 10: every plugin answers in the same physics
+# step (40 at once on a 40-fruit plant). MEASURED (plantfix): arming all 40
+# took 16 s sim with queue 10, 5.2 s with 256 while every plugin still
+# replayed its state at 4 Hz, and 0.24 s once only severed fruit replay
+# (383ea64) -- the flood, not the queue, was the main cause.
+- ros_topic_name: "/abscission/arm"
+  gz_topic_name: "/abscission/arm"
+  ros_type_name: "std_msgs/msg/String"
+  gz_type_name: "ignition.msgs.StringMsg"
+  direction: ROS_TO_GZ
+  subscriber_queue: 256
+  publisher_queue: 256
+- ros_topic_name: "/abscission/state"
+  gz_topic_name: "/abscission/state"
+  ros_type_name: "std_msgs/msg/String"
+  gz_type_name: "ignition.msgs.StringMsg"
+  direction: GZ_TO_ROS
+  subscriber_queue: 256
+  publisher_queue: 256
+
+# ------------------------------------------------- mobile plate sensors
+# Lidar and IMU on the plate_top link. Only active when base:=mobile
+# (the sensors don't exist in base:=fixed, and the bridge silently ignores
+# missing topics).
+- ros_topic_name: "/plate/lidar/scan"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/link/lidar_link/sensor/plate_lidar/scan"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "ignition.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/plate/imu/data"
+  gz_topic_name: "/world/ibvs_bench/model/robovam_sim/link/imu_link/sensor/plate_imu/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "ignition.msgs.IMU"
+  direction: GZ_TO_ROS

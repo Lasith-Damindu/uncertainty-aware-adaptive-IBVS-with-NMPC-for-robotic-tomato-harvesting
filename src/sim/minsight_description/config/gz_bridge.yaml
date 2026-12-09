@@ -1,0 +1,24 @@
+# ros_gz_bridge parameter_bridge config (Gazebo Harmonic <-> ROS 2)
+- ros_topic_name: "/clock"
+  gz_topic_name: "/world/tactile_bench/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/minsight/image_raw"
+  gz_topic_name: "/minsight/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/minsight/contacts"
+  gz_topic_name: "/minsight/contacts"
+  ros_type_name: "ros_gz_interfaces/msg/Contacts"
+  gz_type_name: "gz.msgs.Contacts"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/minsight/wrench"
+  gz_topic_name: "/minsight/wrench"
+  ros_type_name: "geometry_msgs/msg/Wrench"
+  gz_type_name: "gz.msgs.Wrench"
+  direction: GZ_TO_ROS

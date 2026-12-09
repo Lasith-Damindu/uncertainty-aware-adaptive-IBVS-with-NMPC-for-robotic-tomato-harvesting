@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>potato_arm_bringup</name>
+  <version>0.2.0</version>
+  <description>
+    Whole-system launch files: scene + arm + perception + servo law + grasp
+    sequencer + recording, in one command.
+
+    This is the ROS 2 home of what ROS 1 potato_arm_sim carried in
+    pick_place.launch, harvest.launch and single_plant.launch. It occupies the
+    `bringup/` slot that docs/migration/ROS2_PORT.md section 2 reserved and
+    left empty during the first pass of the port.
+
+    IT DEFINES NO NODES OF ITS OWN, deliberately. Every executable it starts
+    belongs to the package that owns that pipeline stage -- ua_ibvs_sim for the
+    scene and the crop, tomato_detector for perception, visual_servo_control
+    for the laws and the sequencer, harvest_eval for the recording. A bringup
+    package that grew its own nodes would become a second place where pipeline
+    behaviour lives, and the launch file would stop being a description of the
+    system and start being part of it.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>ua_ibvs_sim</exec_depend>
+  <exec_depend>tomato_detector</exec_depend>
+  <exec_depend>visual_servo_control</exec_depend>
+  <exec_depend>harvest_eval</exec_depend>
+  <!-- readiness T3.4: uncertainty_node under gain_mode replaced|gated -->
+  <exec_depend>ua_ibvs_perception</exec_depend>
+  <exec_depend>potato_arm_description</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>ros2launch</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,137 @@
+<?xml version="1.0"?>
+<!--
+  Harvest crate: where a picked fruit is placed.
+
+  SPAWNED, NOT BUILT INTO THE WORLD. tomato_grasp.world is the scene the
+  published IBVS/PBVS numbers were measured against and RUNNING.md keeps it
+  deliberately untouched, so pick_place.launch spawns this on top of that
+  world instead of forking it. Nothing about the grasp measurement changes.
+
+  HEIGHTS ARE SET BY THE ARM, NOT BY TASTE. The release point is base_link
+  (0.1226, -0.2628, 0.020), i.e. world z = 1.020 with the arm on its 1.00 m
+  pedestal, and that point is where it is because the arm's whole reachable
+  shell is radius 0.24..0.32 - see grasp_sequencer_node's place_jaw_xyz. So:
+
+      stand top / crate floor   z = 0.930
+      rim                       z = 0.995   (25 mm BELOW the release point,
+                                             so the fruit clears the rim and
+                                             drops in rather than landing on
+                                             it)
+      interior                  0.16 x 0.16 m, against a 43 mm fruit
+
+  static: the crate must not be knocked askew by a fruit landing in it, and a
+  dynamic 5-part box would also be five more collision pairs for a solver
+  already running 50 iterations for the pads.
+
+  GREEN, NOT WOOD. The obvious brown crate (diffuse 0.62 0.40 0.16) lands at
+  hue 15.7 with saturation 189 - just outside tomato_detector_sim_node's red
+  test (h <= 12) and well past its sat_min of 110. MEASURED: it was picked up
+  as a fourth "fruit" in 6 frames of a 253-frame run. A green harvest crate is
+  what a glasshouse actually uses and sits at hue 67, nowhere near the wrap
+  point, so the detector cannot confuse it with ripe fruit under any lighting
+  the scene produces.
+-->
+<sdf version="1.6">
+  <model name="crate">
+    <static>true</static>
+
+    <!-- Stand. Square column up to the crate floor. -->
+    <link name="stand">
+      <visual name="v">
+        <pose>0 0 0.465 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.93</size></box></geometry>
+        <material>
+          <ambient>0.18 0.16 0.14 1</ambient>
+          <diffuse>0.35 0.31 0.27 1</diffuse>
+        </material>
+      </visual>
+      <collision name="c">
+        <pose>0 0 0.465 0 0 0</pose>
+        <geometry><box><size>0.09 0.09 0.93</size></box></geometry>
+      </collision>
+    </link>
+
+    <!-- Crate floor. -->
+    <link name="floor">
+      <visual name="v">
+        <pose>0 0 0.9325 0 0 0</pose>
+        <geometry><box><size>0.18 0.18 0.005</size></box></geometry>
+        <material>
+          <ambient>0.05 0.14 0.07 1</ambient>
+          <diffuse>0.16 0.42 0.22 1</diffuse>
+        </material>
+      </visual>
+      <collision name="c">
+        <pose>0 0 0.9325 0 0 0</pose>
+        <geometry><box><size>0.18 0.18 0.005</size></box></geometry>
+        <surface>
+          <friction><ode><mu>1.2</mu><mu2>1.2</mu2></ode></friction>
+          <!-- Soft, damped contact with no bounce: a 25 g fruit dropped 25 mm
+               onto a rigid default-kp plate pings straight back out of the
+               crate, which reads as a failed placement and is not one. -->
+          <contact>
+            <ode>
+              <kp>4e5</kp><kd>200.0</kd>
+              <min_depth>0.0005</min_depth><max_vel>0.0</max_vel>
+            </ode>
+          </contact>
+        </surface>
+      </collision>
+    </link>
+
+    <!-- Four walls, rim at z = 0.995. -->
+    <link name="walls">
+      <visual name="wx+">
+        <pose>0.0875 0 0.9650 0 0 0</pose>
+        <geometry><box><size>0.005 0.18 0.065</size></box></geometry>
+        <material>
+          <ambient>0.05 0.14 0.07 1</ambient>
+          <diffuse>0.16 0.42 0.22 1</diffuse>
+        </material>
+      </visual>
+      <collision name="cx+">
+        <pose>0.0875 0 0.9650 0 0 0</pose>
+        <geometry><box><size>0.005 0.18 0.065</size></box></geometry>
+      </collision>
+
+      <visual name="wx-">
+        <pose>-0.0875 0 0.9650 0 0 0</pose>
+        <geometry><box><size>0.005 0.18 0.065</size></box></geometry>
+        <material>
+          <ambient>0.05 0.14 0.07 1</ambient>
+          <diffuse>0.16 0.42 0.22 1</diffuse>
+        </material>
+      </visual>
+      <collision name="cx-">
+        <pose>-0.0875 0 0.9650 0 0 0</pose>
+        <geometry><box><size>0.005 0.18 0.065</size></box></geometry>
+      </collision>
+
+      <visual name="wy+">
+        <pose>0 0.0875 0.9650 0 0 0</pose>
+        <geometry><box><size>0.18 0.005 0.065</size></box></geometry>
+        <material>
+          <ambient>0.05 0.14 0.07 1</ambient>
+          <diffuse>0.16 0.42 0.22 1</diffuse>
+        </material>
+      </visual>
+      <collision name="cy+">
+        <pose>0 0.0875 0.9650 0 0 0</pose>
+        <geometry><box><size>0.18 0.005 0.065</size></box></geometry>
+      </collision>
+
+      <visual name="wy-">
+        <pose>0 -0.0875 0.9650 0 0 0</pose>
+        <geometry><box><size>0.18 0.005 0.065</size></box></geometry>
+        <material>
+          <ambient>0.05 0.14 0.07 1</ambient>
+          <diffuse>0.16 0.42 0.22 1</diffuse>
+        </material>
+      </visual>
+      <collision name="cy-">
+        <pose>0 -0.0875 0.9650 0 0 0</pose>
+        <geometry><box><size>0.18 0.005 0.065</size></box></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

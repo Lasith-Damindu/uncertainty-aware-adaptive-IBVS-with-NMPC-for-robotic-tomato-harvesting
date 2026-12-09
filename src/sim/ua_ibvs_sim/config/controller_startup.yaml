@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    # All deadlines use monotonic wall time, including when /clock stops.
+    # Launch's existing ctrl_timeout_s and spawner_max_retries override these.
+    timeout_s: 120.0
+    max_attempts: 20
+    # Switch response budget = server operation timeout + delivery grace.
+    response_grace_s: 5.0
+    poll_period_s: 0.05
+    clock_advances: 2

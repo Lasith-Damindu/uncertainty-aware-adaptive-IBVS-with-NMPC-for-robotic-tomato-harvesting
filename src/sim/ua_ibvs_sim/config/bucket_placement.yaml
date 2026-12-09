@@ -1,0 +1,12 @@
+# Harvest bucket placement relative to arm base_link.
+# The bucket is spawned as a static model in the world at this pose.
+# bucket_approach is an offset above bucket_drop for the approach trajectory.
+bucket:
+  # Position of bucket_drop frame in base_link (where fruit is released)
+  drop_xyz: [0.1226, -0.2628, 0.020]
+  # Yaw of bucket around its vertical axis (rad)
+  drop_yaw: 0.0
+  # Approach offset from drop pose (lift up before releasing)
+  approach_offset: [0.0, 0.0, 0.15]
+  # Approach yaw offset (rad)
+  approach_yaw_offset: 0.0

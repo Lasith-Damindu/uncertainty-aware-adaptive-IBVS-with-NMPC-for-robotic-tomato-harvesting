@@ -1,0 +1,88 @@
+version: "3.8"
+
+x-common: &common
+  build:
+    context: .
+    dockerfile: Dockerfile
+    target: runtime
+    args:
+      ROS_DISTRO: humble
+  environment:
+    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+    - RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+    - CYCLONEDDS_URI=file:///cyclonedds.xml
+  volumes:
+    - ./config/cyclonedds.xml:/cyclonedds.xml:ro
+    - /dev/shm:/dev/shm
+    - /tmp/.X11-unix:/tmp/.X11-unix:rw
+  network_mode: host
+  shm_size: "512m"
+  restart: unless-stopped
+
+services:
+  # Main pick-and-place pipeline
+  pick_place:
+    <<: *common
+    command: >
+      ros2 launch potato_arm_bringup pick_place.launch.py
+        scene:=bio
+        world:=greenhouse_harvest.world
+        arm:=potato_arm
+        method:=hybrid
+        harvest_all:=true
+        max_picks:=4
+        tomato_layout:=near_arm
+        placement_objective:=outer_surface
+        singularity_recovery_enabled:=true
+        singularity_recovery_gain:=0.5
+        singularity_recovery_max_step:=0.02
+        target_stationary_px_s:=2.0
+        verify_distance_m:=0.05
+        gui:=true
+        rviz:=true
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - video
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # Development container with full tools
+  dev:
+    <<: *common
+    build:
+      target: dev
+    command: bash
+    profiles: ["dev"]
+    volumes:
+      - ./src:/ros2_ws/src:rw
+      - build_vol:/ros2_ws/build
+      - install_vol:/ros2_ws/install
+      - ccache_vol:/ccache
+    devices:
+      - /dev/dri:/dev/dri
+    group_add:
+      - video
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ROS bridge for web UI
+  rosbridge:
+    <<: *common
+    command: ros2 launch rosbridge_server rosbridge_websocket_launch.xml port:=9090
+    profiles: ["web"]
+
+volumes:
+  build_vol:
+  install_vol:
+  ccache_vol:

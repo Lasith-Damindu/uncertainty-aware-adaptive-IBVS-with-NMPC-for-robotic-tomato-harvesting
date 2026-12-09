@@ -1,0 +1,15 @@
+# Wraps arm_kin.ik() / arm_kin.ik_best_pitch() -- the closed-form IK, chosen
+# over ikpy/KDL specifically because it refuses unreachable targets instead
+# of silently returning an out-of-bounds attempt. See arm_kin.py docstring
+# "WHY THE IK IS CLOSED FORM AND NOT ikpy".
+
+geometry_msgs/Point jaw_xyz      # target jaw-centre position, base frame, metres
+float64 tool_pitch               # desired Sigma (rad); ignored if best_pitch=true
+bool best_pitch                  # true -> search for the achievable pitch nearest vertical
+float64 gripper_len              # wrist pivot -> jaw centre, metres (0 = use server default)
+---
+bool success
+float64[] q                      # [base_z, base_x, shoulder_x, elbow_x] rad, kinematic convention
+float64 achieved_pitch_deg
+float64 off_vertical_deg
+string message                   # human-readable reason, esp. on failure

@@ -1,0 +1,35 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>potato_arm_description</name>
+  <version>0.2.0</version>
+  <description>
+    URDF/xacro model of the real 6-servo potato-picking arm (base_z, base_y,
+    shoulder_y, elbow_y, wrist_rot, gripper). Geometry and joint limits are
+    copied from arm_kin.py, the project's own verified kinematics, and
+    scripts/urdf_limits_from_ticks.py is what regenerates the limits from the
+    servo tick calibration so the two cannot drift apart.
+
+    Promoted out of the archived ROS 1 stack because the visual servo laws are
+    written against THIS arm -- vs_common.JOINT_ORDER is its five joints, and
+    the camera Jacobian is its geometry -- so without the description there is
+    no robot for ibvs_node or pbvs_node to drive. See ROS2_PORT.md M-26.
+
+    Pure data: no node, no ROS API. The port changed only the packaging.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <exec_depend>xacro</exec_depend>
+  <exec_depend>urdf</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher</exec_depend>
+  <exec_depend>joint_state_publisher_gui</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

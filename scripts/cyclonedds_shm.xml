@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- readiness T5.3: CycloneDDS with iceoryx shared memory for large samples
+     (images) between processes on this machine. Used only by run_episode.sh
+     EPISODE_RMW=cyclonedds; episode_inner.sh starts iox-roudi first. -->
+<CycloneDDS xmlns="https://cdds.io/config">
+  <Domain id="any">
+    <SharedMemory>
+      <Enable>true</Enable>
+      <LogLevel>warn</LogLevel>
+    </SharedMemory>
+  </Domain>
+</CycloneDDS>

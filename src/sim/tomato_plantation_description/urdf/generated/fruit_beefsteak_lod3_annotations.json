@@ -1,0 +1,14 @@
+{
+  "model": "tomato_plantation",
+  "fruit": [
+    {
+      "id": "fruit",
+      "cultivar": "beefsteak",
+      "ripeness": "red",
+      "lod": 3,
+      "diameter_m": 0.09621,
+      "mass_kg": 0.35954,
+      "E_Pa": 272800.0
+    }
+  ]
+}

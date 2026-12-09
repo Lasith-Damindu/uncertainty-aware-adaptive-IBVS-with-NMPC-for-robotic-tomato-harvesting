@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ua_ibvs_control</name>
+  <version>0.2.0</version>
+  <description>
+    The control-law mathematics for UA-DIBVS-NMPC: the interaction matrix, the
+    feature Jacobian, and the arm kinematics the servo law is posed against.
+
+    This package imports NO ROS. That is a rule, not an accident (see
+    geometry.py's header): the control maths must be testable without a
+    simulator, a camera or a robot, and every equation in it cites its number
+    in docs/MATH_SPEC.md, which is normative.
+
+    The nodes that USE this library -- ibvs_node, pbvs_node, hybrid_node --
+    are implemented in the ROS 2 visual_servo_control package.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>urdfdom_py</exec_depend>
+  <exec_depend>potato_arm_kinematics</exec_depend>
+
+  <!-- The URDF-based checks parse the shipped chains, so they are test
+       dependencies rather than build ones. -->
+  <test_depend>python3-pytest</test_depend>
+  <test_depend>xacro</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

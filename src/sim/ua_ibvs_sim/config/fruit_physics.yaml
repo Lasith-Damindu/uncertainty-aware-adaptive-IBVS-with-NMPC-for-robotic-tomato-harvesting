@@ -1,0 +1,179 @@
+# =============================================================================
+# fruit_physics.yaml -- Physical parameters for fruit state machine and torque model
+#
+# PROVENANCE TAGS (every parameter MUST have one):
+#   [LIT: <citation>] -- literature value with citation
+#   [DER: <source>]   -- derived from another parameter in this workspace
+#   [ASS: <reason>]   -- assumed value with reasoning
+#   [MEA: <method>]   -- measured in simulation or on hardware
+#
+# UNITS: SI unless noted (_mm, _g, _deg, _N, _Nm, _kg, _m, _s)
+# =============================================================================
+
+fruit_physics:
+  # ---------------------------------------------------------------------------
+  # FRUIT PROPERTIES (per-fruit overrides come from fruit_anchors.yaml)
+  # ---------------------------------------------------------------------------
+  fruit:
+    # Default radius if not in anchor table [DER: generator annotations]
+    default_radius_m: 0.027
+
+    # Default mass if not in anchor table [DER: generator annotations]
+    default_mass_kg: 0.085
+
+    # Friction coefficient fruit skin vs gripper pad [LIT: tomato_biophysics.yaml contact_friction.mu_rubber = 0.68]
+    mu_fruit_pad: 0.68
+
+    # Restitution: declared ONCE, in tomato_biophysics.yaml contact.restitution
+    # (readiness T1.6; a second value, 0.15, stood here). NOTE: no code, SDF or
+    # world applies either value, so a fruit's bounce is DART's default.
+
+    # Linear velocity decay (DART) [ASS: 0.2 from single_plant.yaml, but DART ignores; ground friction stops fruit]
+    velocity_decay_linear: 0.2
+
+    # Angular velocity decay (DART) [ASS: 0.2 from single_plant.yaml]
+    velocity_decay_angular: 0.2
+
+  # ---------------------------------------------------------------------------
+  # PEDICEL DETACHMENT FAILURE ENVELOPE
+  # ---------------------------------------------------------------------------
+  # Combined failure criterion: interaction envelope over tension, bending, torsion
+  # Failure when: (F_tens / F_tens_lim)^2 + (M_bend / M_bend_lim)^2 + (T_tors / T_tors_lim)^2 >= 1.0
+  # Each limit set in YAML. Supports pull-and-twist and bend-and-snap motions.
+  pedicel_failure:
+    # Tensile failure force [DER: fruit_anchors.yaml meta detach_force_N per fruit, 2.18-2.41 N for cocktail cultivar]
+    # Base cultivar value [LIT: tomato_biophysics.yaml cultivars.cocktail.detach_force_N = 9.0 N]
+    # Ripeness multipliers [ASS: from seed table Appendix A, UNVERIFIED]
+    tensile_limit_n: 9.0          # Base (green); actual per-fruit from anchor table
+
+    # Bending failure moment [DER: fruit_anchors.yaml meta detach_bending_moment_Nm = 0.0938 Nm]
+    # source: UNVERIFIED -- derived from a SINGLE UNCITED measurement (0.14 N m
+    # on cultivar "round", tomato_biophysics.yaml pedicel.detach_bending_moment_Nm,
+    # transferred by section modulus). Kept by user decision 2026-10-26 until
+    # measured; Step 5 sweeps it +-30 %.
+    bending_limit_nm: 0.0938
+    # RIPENESS HOOK (default: none). {stage: limit N m}, e.g. from
+    # scripts/load_knuckle_measurements.py; a stage listed here REPLACES
+    # bending_limit_nm for fruit of that stage, a stage not listed keeps it.
+    bending_limit_by_stage_nm: {}
+    bending_limit_by_stage_source: "none"
+
+    # Torsional failure torque: NOT here. It is the anchor meta's
+    # detach_twist_moment_Nm, derived by scripts/derive_pedicel_meta.py from
+    # tomato_biophysics.yaml pedicel.detach_twist_moment_Nm (0.09 N m, round
+    # cultivar, UNVERIFIED) by section modulus, like the bending limit
+    # (readiness T1.6, user decision 2026-10-29). The 0.028 N m that stood here
+    # was an unattributed "~30 % of bending" assumption.
+
+    # Interaction envelope exponent [ASS: quadratic interaction typical for combined loading; 2.0 = von Mises style]
+    interaction_exponent: 2.0
+
+    # Hold ticks: sustained envelope exceedance before break [MEA: 3 ticks at 50 Hz = 60 ms from abscission_node]
+    # With the in-simulation check (break_eval sim) a tick is a physics step: 3 x 2 ms.
+    hold_ticks: 3
+
+    # Bending moment low-pass for the in-simulation check: a moving average of
+    # the knuckle bend over this window, s (0 = none). User decision 2026-10-28:
+    # a falling fruit knocked neighbours off at 1.05-1.17 x for >= 3 steps
+    # (plantfix v3_truss_tov_01) where the node's 60 ms hold had filtered such
+    # spikes. [ASS: 20 ms] A 20 ms boxcar passes 1/10 of a single-step (2 ms)
+    # spike, keeps 99.4 % / 99.0 % of 3 / 4 Hz truss motion (|sinc(f T)|) and
+    # lags a ramp by 10 ms (0.05 % of the limit at the bend test's 0.047
+    # limit/s); a first-order filter of the same tau would cut 4 Hz by 11 %.
+    bend_filter_s: 0.020
+
+  # ---------------------------------------------------------------------------
+  # GRASP & SLIP DETECTION
+  # ---------------------------------------------------------------------------
+  grasp:
+    # Gripper force limit per finger [DER: controllers_potato_arm.yaml + URDF GRIP_FORCE_MAX_N = 6.0 N]
+    # Non-bruising limit [LIT: tomato_biophysics.yaml contact.safe_grip_force_N = 6.0 N]
+    grip_force_limit_n: 6.0
+
+    # Friction hold capacity: 2 * mu * N [DER: 2 * 0.68 * 6.0 = 8.16 N]
+    friction_hold_n: 8.16
+
+    # Slip detection: relative velocity threshold [ASS: 1 mm/s detectable above noise]
+    slip_vel_threshold_m_s: 0.001
+
+    # Slip detection: friction cone margin (fraction of mu) [ASS: 0.8 = slip when tangential force > 80% of mu*N]
+    slip_friction_margin: 0.8
+
+    # Minimum contact force to consider grasp established [ASS: 0.5 N per finger]
+    min_grasp_force_n: 0.5
+
+    # Grasp verification: max jaw-fruit offset drift [MEA: 3 mm from grasp_attach_node weld_tol_m]
+    weld_tol_m: 0.003
+
+  # ---------------------------------------------------------------------------
+  # ARM JOINT TORQUE LIMITS (from URDF <limit effort>)
+  # ---------------------------------------------------------------------------
+  arm_torque_limits:
+    base_z: 5.0       # Nm
+    base_y: 5.0
+    shoulder_y: 5.0
+    elbow_y: 5.0
+    wrist_rot: 2.0
+
+    # Safety margin for violation flagging [ASS: 80% of limit = warning threshold]
+    safety_margin: 0.8
+
+  # ---------------------------------------------------------------------------
+  # BUCKET LANDING & BRUISE RISK
+  # ---------------------------------------------------------------------------
+  bucket:
+    # Impact speed threshold for bruise risk [LIT: typical tomato bruise threshold ~0.3-0.5 m/s for 50-100g fruit]
+    # [ASS: 0.4 m/s as conservative threshold]
+    impact_speed_threshold_m_s: 0.4
+
+    # Peak contact force threshold for bruise risk [ASS: ~10 N for 100g tomato on hard surface; bucket floor has kp~400000, so will be higher]
+    peak_force_threshold_n: 15.0
+
+    # Settling: speed below this for min_duration = IN_BUCKET [ASS: 0.01 m/s = nearly static]
+    settle_speed_m_s: 0.01
+
+    # Settling: minimum duration at low speed [ASS: 1.0 s = stable rest]
+    settle_duration_s: 1.0
+
+    # Bucket inner dimensions (for volume check) [MEA: from harvest_bucket/model.sdf]
+    inner_radius_m: 0.089      # base
+    inner_radius_rim_m: 0.114  # rim
+    floor_z_base_m: 0.935      # world Z of floor top (when bucket at base z=0)
+    rim_z_base_m: 1.045        # world Z of rim (when bucket at base z=0)
+    wall_thickness_m: 0.006
+
+  # ---------------------------------------------------------------------------
+  # STATE MACHINE TIMING
+  # ---------------------------------------------------------------------------
+  timing:
+    # State publish rate [MEA: 50 Hz matches abscission_node and joint states]
+    publish_rate_hz: 50.0
+
+    # Maximum time in DETACHING before timeout [ASS: 5 s = generous]
+    detaching_timeout_s: 5.0
+
+    # Maximum time in TRANSPORT before timeout [ASS: 60 s = generous]
+    transport_timeout_s: 60.0
+
+    # Maximum time in FALLING before MISSED_BUCKET [ASS: 10 s = fruit falls ~5 m in 10 s]
+    falling_timeout_s: 10.0
+
+    # RELEASING: time to wait after gripper open command before FALLING [ASS: 0.5 s]
+    release_wait_s: 0.5
+
+  # ---------------------------------------------------------------------------
+  # TORQUE MODEL (arm joint torques with fruit payload)
+  # ---------------------------------------------------------------------------
+  torque_model:
+    # Method: "gazebo_effort" = read from Gazebo joint effort state interface
+    #         "inverse_dynamics" = compute via KDL/Pinocchio (future)
+    method: "gazebo_effort"
+
+    # Publish arm joint torques [ASS: true for monitoring]
+    publish_joint_torques: true
+
+    # Publish payload torque delta (with fruit - without fruit) [ASS: true]
+    publish_payload_delta: true
+
+    # Payload inertia included: fruit mass + inertia at grasp point [DER: from fruit properties]
+    include_payload_inertia: true

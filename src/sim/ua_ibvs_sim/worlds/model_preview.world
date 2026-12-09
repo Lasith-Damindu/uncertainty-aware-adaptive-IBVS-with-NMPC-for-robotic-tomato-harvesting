@@ -1,0 +1,114 @@
+<?xml version="1.0"?>
+<!--
+  Single-model viewer. `ign gazebo model.sdf` cannot work: model.sdf holds a
+  <model>, and Server.cc:145 requires a <world>. This is the smallest world
+  that wraps one.
+
+  Which model is set by MODEL_NAME below; it resolves through
+  IGN_GAZEBO_RESOURCE_PATH, which setup_env.sh already points at
+  install/ua_ibvs_sim/share/ua_ibvs_sim/models. That install path is a symlink
+  chain back to the source tree, so this shows the file you are editing:
+  restart to see an edit, no rebuild.
+
+  Ground and sun are INLINE, not model://ground_plane + model://sun: Fortress
+  resolves those over Fuel, which stalls behind this machine's SOCKS5 proxy and
+  yields an empty world. Same reasoning as ibvs_bench.world's header.
+
+  Physics is default, not the bench's fixed 0.002 step: this is for LOOKING at
+  a model, and nothing measured may come out of it.
+-->
+<sdf version="1.9">
+  <world name="model_preview">
+
+    <plugin filename="ignition-gazebo-physics-system"
+            name="ignition::gazebo::systems::Physics"/>
+    <plugin filename="ignition-gazebo-user-commands-system"
+            name="ignition::gazebo::systems::UserCommands"/>
+    <plugin filename="ignition-gazebo-scene-broadcaster-system"
+            name="ignition::gazebo::systems::SceneBroadcaster"/>
+
+    <scene>
+      <ambient>0.45 0.45 0.45 1</ambient>
+      <background>0.62 0.70 0.78 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- ground plane, inline (see header) -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>20 20</size></plane></geometry>
+          <material>
+            <ambient>0.8 0.8 0.8 1</ambient>
+            <diffuse>0.8 0.8 0.8 1</diffuse>
+            <specular>0.8 0.8 0.8 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- sun, inline (see header) -->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- the model under inspection, at the origin. tomato_plant carries a
+         fixed joint whose parent is `world` (model.sdf:787), so it must be
+         included in a world rather than spawned bare. -->
+    <include>
+      <uri>model://tomato_plant</uri>
+      <name>subject</name>
+      <pose>0 0 0 0 0 0</pose>
+    </include>
+
+    <gui fullscreen="0">
+      <plugin filename="GzScene3D" name="3D View">
+        <ignition-gui>
+          <title>model_preview</title>
+          <property type="bool" key="showTitleBar">false</property>
+        </ignition-gui>
+        <engine>ogre2</engine>
+        <scene>scene</scene>
+        <ambient_light>0.45 0.45 0.45</ambient_light>
+        <background_color>0.62 0.70 0.78</background_color>
+        <!-- framed on a 0.34 m plant at the origin, not the bench's arm -->
+        <camera_pose>-0.47 -0.47 0.36 0 0.28 0.785</camera_pose>
+      </plugin>
+      <plugin filename="WorldControl" name="World control">
+        <ignition-gui><property type="bool" key="showTitleBar">false</property></ignition-gui>
+        <play_pause>true</play_pause>
+        <step>true</step>
+        <!-- paused: the pedicel is a universal joint and the fruit will swing
+             away from its authored pose the moment time runs. -->
+        <start_paused>true</start_paused>
+      </plugin>
+      <plugin filename="WorldStats" name="World stats">
+        <ignition-gui><property type="bool" key="showTitleBar">false</property></ignition-gui>
+        <sim_time>true</sim_time>
+        <real_time_factor>true</real_time_factor>
+      </plugin>
+      <plugin filename="EntityTree" name="Entity tree"/>
+      <!-- renders the 3D view to a PNG on /gui/screenshot, which is the
+           only capture that works when another window is stacked over
+           Gazebo. Lands in ~/.ignition/gazebo/pictures. -->
+      <plugin filename="Screenshot" name="Screenshot">
+        <ignition-gui><property type="bool" key="showTitleBar">false</property></ignition-gui>
+      </plugin>
+    </gui>
+
+  </world>
+</sdf>

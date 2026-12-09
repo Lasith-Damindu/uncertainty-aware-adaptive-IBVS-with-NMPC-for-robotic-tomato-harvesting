@@ -1,0 +1,100 @@
+<?xml version="1.0"?>
+<!--
+  Top-level simulation robot: arm + RGB-D sensor.
+
+  arm:=generic6r    the shipped 6-DOF stand-in (urdf/arm.urdf.xacro). DEFAULT.
+  arm:=potato_arm   the real 5-DOF rig from potato_arm_description, wired up
+                    per README "Swapping in your existing arm". Brings its own
+                    camera, so camera_mount is ignored — see potato_arm_vel.xacro
+                    and DESIGN_DECISIONS D-16.
+
+  The stand-in stays the default because the acceptance test and every number
+  in a results directory are calibrated against it; switching the default would
+  silently change what those numbers refer to. Report the arm in every result
+  file — the two have different DOF (6 vs 5) and therefore different W(q).
+
+  camera_mount:=eye_in_hand   sensor rides on tool0, optical axis along tool +Z
+  camera_mount:=eye_to_hand   sensor on a fixed mast observing the workspace
+
+  Both mountings are supported because the choice changes the structure of the
+  interaction matrix chain (eye-in-hand: L_s * V_c(tool); eye-to-hand: an extra
+  fixed transform and a sign change) and is therefore an experimental variable,
+  not an implementation detail.
+-->
+<robot name="robovam_sim" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- DEFAULT CHANGED with bringup.launch.py: the real rig, not the
+       stand-in. Kept equal to that file's default on purpose: a xacro
+       rendered by hand and one rendered by the launch file must produce
+       the same robot, or a hand check does not check the thing that
+       runs. See the header and ROS2_PORT.md M-29. -->
+  <xacro:arg name="arm"                 default="potato_arm"/>
+  <xacro:arg name="camera_mount"        default="eye_in_hand"/>
+  <!-- THE CAMERA IS AN ORBBEC GEMINI 305 ON BOTH ARMS (D-55). Its resolution,
+       FOV and range come from potato_arm_description/config/gemini305.yaml;
+       empty width/height/stereo mean "the spec file's sim values", and there
+       is deliberately no FOV or clip argument: those are the camera's, not
+       the launch's. -->
+  <xacro:arg name="camera_width"        default=""/>
+  <xacro:arg name="camera_height"       default=""/>
+  <xacro:arg name="camera_rate"         default="30.0"/>
+  <xacro:arg name="stereo"              default=""/>
+
+  <xacro:property name="PI" value="3.14159265359"/>
+
+  <xacro:include filename="$(find ua_ibvs_sim)/urdf/gemini305.urdf.xacro"/>
+
+  <!-- ============================ the real 5-DOF arm ====================== -->
+  <xacro:if value="${'$(arg arm)' == 'potato_arm'}">
+    <xacro:include filename="$(find ua_ibvs_sim)/urdf/potato_arm_vel.xacro"/>
+  </xacro:if>
+
+  <!-- ============================ the 6R stand-in ========================= -->
+  <xacro:unless value="${'$(arg arm)' == 'potato_arm'}">
+  <xacro:include filename="$(find ua_ibvs_sim)/urdf/arm.urdf.xacro"/>
+  <xacro:property name="_cam_w"
+                  value="${G305['sim']['width'] if '$(arg camera_width)' == '' else int('$(arg camera_width)')}"/>
+  <xacro:property name="_cam_h"
+                  value="${G305['sim']['height'] if '$(arg camera_height)' == '' else int('$(arg camera_height)')}"/>
+  <xacro:property name="_stereo"
+                  value="${(1 if G305['sim']['stereo_default'] else 0) if '$(arg stereo)' == '' else (1 if '$(arg stereo)' == 'true' else 0)}"/>
+
+  <!-- eye-in-hand: rotate -90 deg about Y so camera +X aligns with tool0 +Z -->
+  <xacro:if value="${'$(arg camera_mount)' == 'eye_in_hand'}">
+    <xacro:gemini305_camera prefix="gemini305" parent="tool0"
+                            xyz="0.0 0.0 0.020" rpy="0 ${-PI/2} 0"
+                            stereo="${_stereo}" width="${_cam_w}" height="${_cam_h}"
+                            update_rate="$(arg camera_rate)"/>
+  </xacro:if>
+
+  <!-- eye-to-hand: static mast aimed at the harvest volume near (0.32, 0, 0.36) -->
+  <xacro:unless value="${'$(arg camera_mount)' == 'eye_in_hand'}">
+    <link name="camera_mast">
+      <visual>
+        <origin xyz="0 0 0.375" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.018" length="0.75"/></geometry>
+        <material name="mast"><color rgba="0.25 0.25 0.28 1.0"/></material>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0.375" rpy="0 0 0"/>
+        <geometry><cylinder radius="0.018" length="0.75"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0.375" rpy="0 0 0"/>
+        <mass value="1.2"/>
+        <inertia ixx="5.6e-2" ixy="0" ixz="0" iyy="5.6e-2" iyz="0" izz="1.9e-4"/>
+      </inertial>
+    </link>
+    <joint name="camera_mast_joint" type="fixed">
+      <parent link="world"/>
+      <child  link="camera_mast"/>
+      <origin xyz="0.0 -0.45 0.0" rpy="0 0 0"/>
+    </joint>
+    <xacro:gemini305_camera prefix="gemini305" parent="camera_mast"
+                            xyz="0.0 0.0 0.75" rpy="0 0.837 0.983"
+                            stereo="${_stereo}" width="${_cam_w}" height="${_cam_h}"
+                            update_rate="$(arg camera_rate)"/>
+  </xacro:unless>
+  </xacro:unless>
+
+</robot>

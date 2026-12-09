@@ -1,0 +1,29 @@
+# ros_gz_bridge topic map for the Gemini 305's RIGHT imager. Loaded ONLY with
+# stereo:=true, by a second parameter_bridge in bringup.launch.py.
+#
+# WHY A SECOND FILE AND NOT TWO MORE ENTRIES IN gz_bridge.yaml. A bridge whose
+# gz side does not exist publishes nothing and says nothing (see the tactile
+# note in gz_bridge.yaml), so an always-present right-image entry would be
+# harmless -- but it would also advertise /gemini305/right/* on every run,
+# where "the topic exists" would then say nothing about whether stereo is on.
+# Keeping the entries in the file that only a stereo run loads makes the topic
+# list itself evidence of the mode. See DESIGN_DECISIONS.md D-55.
+#
+# COST, AND WHY IT IS MEASURED. One more rgb8 frame per camera tick through the
+# bridge (640 x 400 x 3 = 768 kB). gz_bridge.yaml records that image payload
+# through this bridge once cost 60 % of the depth frames; the stereo run's
+# probe reports every stream's delivered rate against the nominal one.
+
+- ros_topic_name: "/gemini305/right/image_raw"
+  gz_topic_name: "/gemini305/right/image"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "ignition.msgs.Image"
+  direction: GZ_TO_ROS
+
+# Tx = 0 here, as from every Fortress camera. stereo_info_node republishes it
+# with Tx = -fx * B, B measured from TF, on /gemini305/stereo/right/camera_info.
+- ros_topic_name: "/gemini305/right/camera_info"
+  gz_topic_name: "/gemini305/right/camera_info"
+  ros_type_name: "sensor_msgs/msg/CameraInfo"
+  gz_type_name: "ignition.msgs.CameraInfo"
+  direction: GZ_TO_ROS

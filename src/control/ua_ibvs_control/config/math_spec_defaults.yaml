@@ -1,0 +1,136 @@
+# MATH_SPEC Part 11 — Default parameters, verbatim.
+#
+# This file is the machine-readable copy of docs/MATH_SPEC.md Part 11. It is
+# NORMATIVE: if a number here disagrees with the document, the document wins
+# and this file is the bug. Nothing in the controller may carry one of these
+# values as a literal (the development notes "Config convention"); everything loads from
+# here at runtime, and the loaded dict is written into every result file so a
+# number can always be traced back to the constants that produced it.
+#
+# Where a value could not be used as written on THIS rig, it is left AT THE
+# SPEC VALUE and the deviation is carried in a sibling `_rig` block with a
+# pointer to its DESIGN_DECISIONS entry. Editing the spec value in place would
+# make the two documents silently disagree.
+#
+# Provenance: docs/MATH_SPEC.md Part 11, transcribed 2026-08-17.
+
+features:
+  n_points: 4
+  space: pixels               # MATH_SPEC 1.4: NEVER mix with normalised
+  image: {width: 640, height: 360}
+  _rig:
+    # D-09: this pipeline's detector yields ONE blob -> 3 features (u, v, r),
+    # not N keypoints. The radius feature is what lets IBVS servo where stereo
+    # depth is absent (below the camera's floor, in matching gaps), which is
+    # this rig's central asymmetry; the floor itself is a camera property in
+    # potato_arm_description/config/gemini305.yaml (D-55). n=4
+    # keypoints needs a keypoint model that does not exist here yet.
+    # MATH_SPEC 1.5's "N >= 4" bound is about rank(L_s) = 6 for POINT features
+    # and does not transfer unexamined to a (u, v, r) feature set.
+    available_features: [u, v, r]
+    see: docs/ua_ibvs/DESIGN_DECISIONS.md#d-09
+
+interaction_matrix:
+  depth_mode: mean            # current | desired | mean   (MATH_SPEC Eq. 9a/b/c)
+  # IMPLEMENTED in visual_servo_core/jacobian_estimator.py and selected at
+  # run time with the servo parameter / launch argument jacobian_estimator.
+  # The run-time default is `none` (analytic matrix only) until the estimator
+  # has been validated in Gazebo; this key records the intended method.
+  adaptive: broyden           # none | broyden | rls
+  broyden: {alpha: 0.3, eps: 1.0e-6, delta_min: 1.0e-3, beta_reset: 0.5,
+            innovation_max_px: 40.0}
+  # p0 was 10.0 before the estimator existed. MEASURED in
+  # test_jacobian_estimator: with joint steps of ~0.02 rad, p0 = 10 leaves 10 %
+  # of the calibration error after 300 updates and p0 = 1000 leaves 0.1 %.
+  rls:     {gamma: 0.99, p0: 1.0e3, p_max: 1.0e4}
+  _rig:
+    # D-03: Eq. (19) normalises by dU'dU where dU = v_c*dt, so a varying frame
+    # interval leaks into the effective learning rate. Measured frame interval
+    # on this rig is 0.17-0.5 s, i.e. a factor-of-3 swing in a gain that is
+    # supposed to be constant. Normalise by the ACTUAL applied step.
+    broyden_normalise_by_applied_step: true
+    see: docs/ua_ibvs/DESIGN_DECISIONS.md#d-03
+
+pseudoinverse:
+  sigma0: 0.02                # MATH_SPEC Eq. (16), Chiaverini schedule
+  mu_max: 0.04
+
+gain:
+  lambda_min: 0.05            # MATH_SPEC Eq. (33). lambda_min > 0 is
+  lambda_max: 0.80            # load-bearing: lambda -> 0 creates an
+  sigma_ref_px2: 4.0          # equilibrium at nonzero e.
+
+uncertainty:
+  sigma_floor_px: 0.5         # floor eigenvalues of Sigma_s at 0.25 px^2
+  kappa_box: 0.05             # Eq. (26) BOX PROXY, not a measurement
+  rho_temporal: 0.5
+  depth_noise: {sigma0_m: 0.002, k_quad: 0.004}
+  _rig:
+    # D-12: of MATH_SPEC 5.1's three contributions, (a) needs a keypoint
+    # heatmap this workspace has no model for, so kappa_box is the live path
+    # and must be LABELLED A PROXY in the paper, never presented as measured.
+    # (b) and (c) are both available today.
+    sigma_det_source: box_proxy      # heatmap | box_proxy
+    see: docs/ua_ibvs/DESIGN_DECISIONS.md#d-12
+
+# THERE IS NO NMPC CONTROLLER BEHIND THIS BLOCK. These are the weights of the
+# RL reward's STAGE COST ANALOGUE (ua_ibvs_rl/reward.py) and nothing else reads
+# them. `ua_ibvs_rl/config.py` accepts base.kind 'ibvs' or 'nmpc', and
+# test_r2_zero_residual_identity.py asserts that make_base_policy('nmpc') MUST
+# RAISE rather than quietly fall back to IBVS -- precisely so a run labelled
+# "nmpc + residual" can never actually be "ibvs + residual". Three servo laws
+# are implemented: IBVS, PBVS and the RL residual. Do not read this block as
+# evidence of a fourth.
+nmpc:
+  horizon: 20
+  dt: 0.02                    # 50 Hz
+  R: 1.0e-2
+  S: 1.0e-1                   # input-rate penalty: THIS is what makes it smooth
+  rho_fov: 1.0e3
+  rho_sing: 1.0e2
+  fov_margin_px: 20
+  w_min: 0.02
+  u_max_rad_s: 1.0
+  du_max_rad_s2: 4.0
+  solver: acados
+  watchdog_frac: 0.8
+  _rig:
+    # D-14: neither acados nor casadi is installed here and acados needs a
+    # source build on aarch64. MATH_SPEC 6.5 says to STOP AND REPORT rather
+    # than substitute a slow solver, because the timing IS the claim. Phase 4a
+    # is a timeboxed spike with a written go/no-go, run before any NMPC code.
+    solver_available: false
+    # D-07: MATH_SPEC 6.3 Eq. (43) gates on Yoshikawa w(q). With L in pixels,
+    # w is ~1e6 on this rig and useless as a fixed threshold; the calibrated
+    # gate is sigma_min(L_s W) in px/rad, measured 6.6 (home) to 9.3 (elbow
+    # back), live threshold 2.0. w_min above is the SPEC's number, unused.
+    singularity_gate: sigma_min_LW_px_per_rad
+    sigma_min_LW_threshold: 2.0
+    # Control period. MATH_SPEC's 50 Hz is a target, not this simulation's
+    # rate: the Gazebo depth camera renders at 6.07 Hz here (measured), which
+    # bounds the closed loop. A solve-time margin reported against a 166 ms
+    # period must not be presented as a 40 ms one.
+    measured_camera_rate_hz: 6.07
+    see: docs/ua_ibvs/DESIGN_DECISIONS.md#d-14
+
+filter:
+  type: kalman                # D-04: a UKF over a model linear in zeta IS a KF
+  sigma_a_px_s2: 40.0
+  gate_chi2_p: 0.99
+
+fsm:
+  c_hi: 0.60                  # c_lo < c_hi is MANDATORY hysteresis: a single
+  c_lo: 0.35                  # threshold chatters at frame rate and looks
+  n_lock: 5                   # like controller instability in the plots
+  T_lost_s: 1.5
+
+# ---------------------------------------------------------------- rig limits
+# NOT from MATH_SPEC. The spec's Eq. (39) q_min/q_max have to come from
+# somewhere real, and on this rig the two candidate sources disagree in BOTH
+# directions: arm_kin.JOINT_BOUNDS is the planner envelope, the URDF <limit>
+# tags are physical servo travel. vs_common.LIMITS is the tighter of the two,
+# elementwise, and is the only correct source for a constraint that must hold
+# on hardware. Loaded from there rather than copied, so it cannot drift.
+joint_limits:
+  source: potato_arm_sim.vs_common.LIMITS
+  policy: elementwise_tighter_of_urdf_and_planner_bounds

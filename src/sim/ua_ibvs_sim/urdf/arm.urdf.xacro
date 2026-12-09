@@ -1,0 +1,235 @@
+<?xml version="1.0"?>
+<!--
+  6-DOF velocity-controlled manipulator ("Robovam" simulation stand-in).
+
+  Geometry is a generic anthropomorphic 6R chain sized to a ~0.46 m reach so it
+  matches the tabletop harvesting workspace. To use the REAL arm instead, see
+  README section "Swapping in your existing URDF" - the only hard requirement is
+  that the six joints expose hardware_interface/VelocityJointInterface and that a
+  frame named tool0 exists at the flange.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <xacro:property name="PI"      value="3.14159265359"/>
+  <xacro:property name="base_h"  value="0.10"/>
+  <xacro:property name="l_upper" value="0.20"/>
+  <xacro:property name="l_fore"  value="0.18"/>
+  <xacro:property name="l_w1"    value="0.04"/>
+  <xacro:property name="l_wrist" value="0.08"/>
+  <xacro:property name="l_flange" value="0.03"/>
+  <xacro:property name="link_r"  value="0.025"/>
+
+  <!-- Which controller_manager configuration the in-simulation ros2_control
+       plugin loads. An ARG, not a property, so one description can be spawned
+       with the stand-in's controllers or the potato_arm's from the launch
+       command line. -->
+  <xacro:arg name="controllers_yaml"
+             default="$(find ua_ibvs_sim)/config/controllers.yaml"/>
+
+  <xacro:property name="vel_lim" value="1.5"/>
+  <xacro:property name="eff_lim" value="20.0"/>
+  <xacro:property name="damp"    value="0.5"/>
+  <xacro:property name="fric"    value="0.05"/>
+
+  <!-- solid cylinder about its own centre, axis = z -->
+  <xacro:macro name="cyl_inertial" params="m r h z">
+    <inertial>
+      <origin xyz="0 0 ${z}" rpy="0 0 0"/>
+      <mass value="${m}"/>
+      <inertia ixx="${m*(3*r*r+h*h)/12.0}" ixy="0.0" ixz="0.0"
+               iyy="${m*(3*r*r+h*h)/12.0}" iyz="0.0"
+               izz="${m*r*r/2.0}"/>
+    </inertial>
+  </xacro:macro>
+
+  <xacro:macro name="cyl_link" params="name m r h colour">
+    <link name="${name}">
+      <visual>
+        <origin xyz="0 0 ${h/2.0}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${r}" length="${h}"/></geometry>
+        <material name="${colour}"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 ${h/2.0}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${r}" length="${h}"/></geometry>
+      </collision>
+      <xacro:cyl_inertial m="${m}" r="${r}" h="${h}" z="${h/2.0}"/>
+    </link>
+  </xacro:macro>
+
+  <material name="steel"><color rgba="0.55 0.57 0.60 1.0"/></material>
+  <material name="accent"><color rgba="0.10 0.35 0.65 1.0"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.17 1.0"/></material>
+
+  <!-- world anchor -->
+  <link name="world"/>
+  <joint name="world_to_base" type="fixed">
+    <parent link="world"/>
+    <child  link="base_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:cyl_link name="base_link" m="2.0" r="0.060" h="0.060" colour="dark"/>
+  <xacro:cyl_link name="link_1"    m="0.90" r="0.050" h="${base_h}"  colour="steel"/>
+  <xacro:cyl_link name="link_2"    m="0.70" r="${link_r}" h="${l_upper}" colour="accent"/>
+  <xacro:cyl_link name="link_3"    m="0.50" r="${link_r}" h="${l_fore}"  colour="steel"/>
+  <xacro:cyl_link name="link_4"    m="0.20" r="0.022" h="${l_w1}"    colour="accent"/>
+  <xacro:cyl_link name="link_5"    m="0.20" r="0.022" h="${l_wrist}" colour="steel"/>
+  <xacro:cyl_link name="link_6"    m="0.10" r="0.020" h="${l_flange}" colour="dark"/>
+
+  <joint name="joint_1" type="revolute">
+    <parent link="base_link"/><child link="link_1"/>
+    <origin xyz="0 0 0.060" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${-PI}" upper="${PI}" velocity="${vel_lim}" effort="${eff_lim}"/>
+    <dynamics damping="${damp}" friction="${fric}"/>
+  </joint>
+
+  <joint name="joint_2" type="revolute">
+    <parent link="link_1"/><child link="link_2"/>
+    <origin xyz="0 0 ${base_h}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.90" upper="1.90" velocity="${vel_lim}" effort="${eff_lim}"/>
+    <dynamics damping="${damp}" friction="${fric}"/>
+  </joint>
+
+  <joint name="joint_3" type="revolute">
+    <parent link="link_2"/><child link="link_3"/>
+    <origin xyz="0 0 ${l_upper}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.40" upper="2.40" velocity="${vel_lim}" effort="${eff_lim}"/>
+    <dynamics damping="${damp}" friction="${fric}"/>
+  </joint>
+
+  <joint name="joint_4" type="revolute">
+    <parent link="link_3"/><child link="link_4"/>
+    <origin xyz="0 0 ${l_fore}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${-PI}" upper="${PI}" velocity="${vel_lim}" effort="${eff_lim}"/>
+    <dynamics damping="${damp}" friction="${fric}"/>
+  </joint>
+
+  <joint name="joint_5" type="revolute">
+    <parent link="link_4"/><child link="link_5"/>
+    <origin xyz="0 0 ${l_w1}" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.90" upper="1.90" velocity="${vel_lim}" effort="${eff_lim}"/>
+    <dynamics damping="${damp}" friction="${fric}"/>
+  </joint>
+
+  <joint name="joint_6" type="revolute">
+    <parent link="link_5"/><child link="link_6"/>
+    <origin xyz="0 0 ${l_wrist}" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="${-PI}" upper="${PI}" velocity="${vel_lim}" effort="${eff_lim}"/>
+    <dynamics damping="${damp}" friction="${fric}"/>
+  </joint>
+
+  <!-- flange frame: the controller's end-effector reference -->
+  <link name="tool0"/>
+  <joint name="joint_tool0" type="fixed">
+    <parent link="link_6"/><child link="tool0"/>
+    <origin xyz="0 0 ${l_flange}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ros2_control: VELOCITY interface, as required by IBVS / NMPC output.
+       ============================================================
+       Replaces the ROS 1 <transmission> blocks. ros2_control does not use
+       transmission_interface for a simple 1:1 joint; the command and state
+       interfaces are declared directly, which is also where the per-joint
+       command limits now live (ROS 1 had them only in <limit>).
+
+       Only a VELOCITY command interface is exposed. IBVS and the NMPC both
+       emit joint velocity, so a position command interface would put an extra,
+       undocumented integrator inside the plant, change the closed-loop order
+       and invalidate any stability argument made about it.
+
+       See docs/migration/ROS2_PORT.md M-13. -->
+  <xacro:macro name="vel_joint" params="joint initial:=0.0">
+    <joint name="${joint}">
+      <command_interface name="velocity">
+        <param name="min">${-vel_lim}</param>
+        <param name="max">${vel_lim}</param>
+      </command_interface>
+      <!-- THE SPAWN POSE LIVES HERE NOW. Gazebo Classic took it on the
+           spawner's command line as `-J <joint> <angle>`; ros_gz_sim's
+           `create` has no such flag, and Fortress has no
+           set_model_configuration service either. gz_ros2_control reads
+           `initial_value` on the position state interface and starts the
+           joint there, which is the supported equivalent.
+           See docs/migration/ROS2_PORT.md M-20. -->
+      <state_interface name="position">
+        <param name="initial_value">${initial}</param>
+      </state_interface>
+      <state_interface name="velocity"/>
+      <state_interface name="effort"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- SPAWN POSE IS DERIVED, NOT CHOSEN. Keep these equal to
+       sim_params.yaml target.arms.generic6r.nominal_q.
+
+       An earlier pose (joint_2 -0.35, joint_3 0.80, joint_5 -0.45) put the
+       camera at (0.085, 0.060, 0.666) looking along (0.346, 0.000, 0.938) -
+       70 deg ABOVE horizontal, i.e. at the sky. The fruit at (0.32, 0, 0.38)
+       sat BEHIND the image plane (view-direction dot product -0.50), every
+       pixel fell past the 8 m far clip, and the acceptance test read 0.0%
+       depth coverage / "no valid pixels".
+
+       This pose was solved against the URDF's own kinematics to put that fruit
+       at pixel (320, 180) at Z = 0.393 m, then verified in a live world: 55.9%
+       depth coverage, median 1.037 m. Every corner of jitter_q stays inside
+       the joint limits with >=0.10 rad to spare. Re-derive if the plant
+       model's fruit height or the camera mount changes; do not nudge by hand. -->
+  <xacro:arg name="q1" default="0.0"/>
+  <xacro:arg name="q2" default="-1.57"/>
+  <xacro:arg name="q3" default="1.54"/>
+  <xacro:arg name="q4" default="-0.12"/>
+  <xacro:arg name="q5" default="1.60"/>
+  <xacro:arg name="q6" default="0.0"/>
+
+  <ros2_control name="IgnitionSystem" type="system">
+    <hardware>
+      <plugin>ign_ros2_control/IgnitionSystem</plugin>
+    </hardware>
+    <xacro:vel_joint joint="joint_1" initial="$(arg q1)"/>
+    <xacro:vel_joint joint="joint_2" initial="$(arg q2)"/>
+    <xacro:vel_joint joint="joint_3" initial="$(arg q3)"/>
+    <xacro:vel_joint joint="joint_4" initial="$(arg q4)"/>
+    <xacro:vel_joint joint="joint_5" initial="$(arg q5)"/>
+    <xacro:vel_joint joint="joint_6" initial="$(arg q6)"/>
+  </ros2_control>
+
+  <!-- gazebo appearance / contact -->
+  <xacro:macro name="gz_link" params="name material">
+    <gazebo reference="${name}">
+      <material>${material}</material>
+      <mu1>0.6</mu1><mu2>0.6</mu2>
+      <selfCollide>false</selfCollide>
+    </gazebo>
+  </xacro:macro>
+
+  <xacro:gz_link name="base_link" material="Gazebo/DarkGrey"/>
+  <xacro:gz_link name="link_1"    material="Gazebo/Grey"/>
+  <xacro:gz_link name="link_2"    material="Gazebo/Blue"/>
+  <xacro:gz_link name="link_3"    material="Gazebo/Grey"/>
+  <xacro:gz_link name="link_4"    material="Gazebo/Blue"/>
+  <xacro:gz_link name="link_5"    material="Gazebo/Grey"/>
+  <xacro:gz_link name="link_6"    material="Gazebo/DarkGrey"/>
+
+  <!-- The simulator-side half of ros2_control. Under Classic this was
+       libgazebo_ros_control.so with a robotSimType; under Fortress it is a
+       gz-sim SYSTEM plugin that starts a controller_manager inside the
+       simulation process and steps it with the physics loop.
+
+       The controller YAML is passed as a xacro arg rather than hard-coded, so
+       one description can be spawned with the stand-in's controllers or the
+       potato_arm's without editing the model. -->
+  <gazebo>
+    <plugin filename="libign_ros2_control-system.so"
+            name="ign_ros2_control::IgnitionROS2ControlPlugin">
+      <parameters>$(arg controllers_yaml)</parameters>
+    </plugin>
+  </gazebo>
+
+</robot>

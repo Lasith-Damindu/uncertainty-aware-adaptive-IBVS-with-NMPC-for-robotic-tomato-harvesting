@@ -1,0 +1,73 @@
+# ROS 2 Humble + Gazebo Fortress (gz-sim 6) for Jetson AGX Xavier
+# Uses JetPack 6 (r36.x) which is based on Ubuntu 22.04 (Jammy) - required for ROS 2 Humble
+# Build: docker build -t ros2-humble-gazebo:jetson -f Dockerfile.ros2-humble-gazebo .
+# Run:   docker compose -f docker-compose.ros2.yml up
+
+FROM nvcr.io/nvidia/l4t-jetpack:r36.2.0
+
+# Prevent interactive prompts
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=humble
+ENV GAZEBO_VERSION=6
+
+# Install base dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl gnupg2 lsb-release ca-certificates \
+    build-essential cmake git python3-pip python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+# Add ROS 2 Humble repository
+RUN curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key \
+    | gpg --dearmor -o /usr/share/keyrings/ros-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/ros-archive-keyring.gpg] http://packages.ros.org/ros2/ubuntu $(lsb_release -cs) main" \
+    > /etc/apt/sources.list.d/ros2.list
+
+# Add Gazebo Fortress repository
+RUN curl -sSL https://packages.osrfoundation.org/gazebo.gpg \
+    | gpg --dearmor -o /usr/share/keyrings/gazebo-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/gazebo-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" \
+    > /etc/apt/sources.list.d/gazebo-stable.list
+
+# Install ROS 2 Humble + Gazebo Fortress + ros_gz
+# Note: ros-humble-ros-gz pulls in gz-sim6 (Gazebo Fortress) as dependency
+# ros-humble-ign-ros2-control is the Fortress equivalent of gazebo-ros2-control
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ros-humble-desktop \
+    ros-humble-ros-gz \
+    ros-humble-ros2-control \
+    ros-humble-ros2-controllers \
+    ros-humble-controller-manager \
+    ros-humble-joint-state-broadcaster \
+    ros-humble-velocity-controllers \
+    ros-humble-position-controllers \
+    ros-humble-ign-ros2-control \
+    && rm -rf /var/lib/apt/lists/*
+
+# Python dependencies
+RUN pip3 install --no-cache-dir \
+    colcon-common-extensions \
+    pyyaml \
+    numpy \
+    scipy \
+    matplotlib \
+    pandas
+
+# Create workspace
+WORKDIR /ws
+COPY src/ ./src/
+
+# Install rosdep dependencies
+RUN apt-get update && rosdep init && rosdep update \
+    && rosdep install --from-paths src --ignore-src -r -y \
+    && rm -rf /var/lib/apt/lists/*
+
+# Build workspace
+RUN /bin/bash -c "source /opt/ros/humble/setup.bash && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release"
+
+# Source in bashrc
+RUN echo "source /opt/ros/humble/setup.bash" >> /root/.bashrc \
+    && echo "source /ws/install/setup.bash" >> /root/.bashrc \
+    && echo "export IGN_GAZEBO_RESOURCE_PATH=/ws/src/sim/ua_ibvs_sim/models:/ws/install/potato_arm_description/share:/ws/install/tomato_plantation_description/share" >> /root/.bashrc
+
+# Default command
+CMD ["bash"]

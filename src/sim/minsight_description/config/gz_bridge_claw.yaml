@@ -1,0 +1,42 @@
+# Both blade fingertip sensors + the clock.
+- ros_topic_name: "/clock"
+  gz_topic_name: "/world/tactile_bench/clock"
+  ros_type_name: "rosgraph_msgs/msg/Clock"
+  gz_type_name: "gz.msgs.Clock"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/dmtac/left/image_raw"
+  gz_topic_name: "/dmtac/left/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/dmtac/right/image_raw"
+  gz_topic_name: "/dmtac/right/image_raw"
+  ros_type_name: "sensor_msgs/msg/Image"
+  gz_type_name: "gz.msgs.Image"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/dmtac/left/contacts"
+  gz_topic_name: "/dmtac/left/contacts"
+  ros_type_name: "ros_gz_interfaces/msg/Contacts"
+  gz_type_name: "gz.msgs.Contacts"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/dmtac/right/contacts"
+  gz_topic_name: "/dmtac/right/contacts"
+  ros_type_name: "ros_gz_interfaces/msg/Contacts"
+  gz_type_name: "gz.msgs.Contacts"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/dmtac/left/wrench"
+  gz_topic_name: "/dmtac/left/wrench"
+  ros_type_name: "geometry_msgs/msg/Wrench"
+  gz_type_name: "gz.msgs.Wrench"
+  direction: GZ_TO_ROS
+
+- ros_topic_name: "/dmtac/right/wrench"
+  gz_topic_name: "/dmtac/right/wrench"
+  ros_type_name: "geometry_msgs/msg/Wrench"
+  gz_type_name: "gz.msgs.Wrench"
+  direction: GZ_TO_ROS

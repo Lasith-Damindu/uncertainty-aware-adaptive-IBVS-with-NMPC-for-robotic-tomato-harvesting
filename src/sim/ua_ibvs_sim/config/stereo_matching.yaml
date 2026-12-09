@@ -1,0 +1,40 @@
+# stereo_image_proc DisparityNode tuning for the simulated Gemini 305.
+# Loaded by bringup.launch.py with stereo:=true. See DESIGN_DECISIONS.md D-55.
+#
+# THESE ARE MATCHER CHOICES, NOT DEVICE SPECS. The 305 matches on its own ASIC
+# with an undisclosed algorithm; what is reproduced is its GEOMETRY (baseline,
+# FOV, range), and the matcher here is a documented stand-in whose failures
+# (gaps, speckle) are measured by stereo_depth_audit rather than tuned away.
+#
+# disparity_range IS NOT IN THIS FILE. It is DERIVED at launch from
+# gemini305.yaml as the smallest multiple of 16 that reaches the 305's
+# operating minimum range (ua_ibvs_sim.gemini305.disparity_range_px), because
+# restating it here would silently move the depth floor the day the resolution
+# or FOV changes.
+/**:
+  ros__parameters:
+    stereo_algorithm: 1            # source: CHOICE -- SGBM; plain BM leaves far
+                                   # larger holes on the fruit's smooth skin
+    min_disparity: 0               # source: DERIVED -- 0 px is infinite range,
+                                   # the far end is cut at operating_max_m instead
+    correlation_window_size: 7     # source: CHOICE -- odd; small enough to keep
+                                   # a 10 px fruit edge, large enough to match
+    prefilter_size: 9              # source: stereo_image_proc default (BM only)
+    prefilter_cap: 31              # source: stereo_image_proc default
+    texture_threshold: 10          # source: stereo_image_proc default (BM only)
+    uniqueness_ratio: 10.0         # source: CHOICE -- OpenCV-recommended 5..15
+    speckle_size: 100              # source: stereo_image_proc default
+    speckle_range: 4               # source: stereo_image_proc default
+    disp12_max_diff: 1             # source: CHOICE -- left-right check ON, 1 px
+    # OpenCV's recommended SGBM smoothness, 8*cn*w^2 and 32*cn*w^2 with cn = 1
+    # (the node matches on mono8) and w = correlation_window_size = 7.
+    P1: 392.0                      # source: DERIVED 8*1*7^2
+    P2: 1568.0                     # source: DERIVED 32*1*7^2
+    full_dp: false                 # source: CHOICE -- 5-direction SGBM; full DP
+                                   # costs ~2x CPU on a core the renderer needs
+    # EXACT stamp pairing. Both imagers render in the same Sensors-system tick,
+    # so a left/right pair shares one stamp; approximate pairing could match a
+    # left frame to a right frame from a DIFFERENT render while the arm moves,
+    # which is a disparity error no matcher can see. Pairing loss is measured.
+    approximate_sync: false        # source: CHOICE
+    use_system_default_qos: false  # source: stereo_image_proc default (sensor QoS)

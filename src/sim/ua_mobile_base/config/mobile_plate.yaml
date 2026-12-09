@@ -1,0 +1,114 @@
+# =============================================================================
+# mobile_plate.yaml -- Holonomic moving plate configuration
+#
+# This file describes the moving plate that carries the arm and harvest bucket.
+# The plate is a planar holonomic platform with 3 DOF: X, Y translation and
+# yaw rotation. All tunable numbers live here, not in code.
+#
+# PLATE KINEMATICS:
+#   world -> plate_base (fixed) -> plate_x (prismatic) -> plate_y (prismatic)
+#   -> plate_yaw (revolute) -> plate_top (carries arm + bucket)
+#
+# The arm is mounted on plate_top via a fixed joint with configurable offset.
+# The harvest bucket is also mounted on plate_top beside the arm.
+# =============================================================================
+
+mobile_plate:
+  # --- Plate geometry ---------------------------------------------------------
+  size:
+    x: 1.0      # plate length along X [m]
+    y: 0.8      # plate width along Y [m]
+    z: 0.05     # plate thickness [m]
+  mass: 25.0    # total plate mass [kg] (steel frame + batteries + electronics)
+
+  # --- Travel limits (prismatic joints in metres, revolute in radians) --------
+  limits:
+    plate_x:
+      lower: -1.5
+      upper: 1.5
+    plate_y:
+      lower: -1.0
+      upper: 1.0
+    plate_yaw:
+      lower: -3.14159265359
+      upper: 3.14159265359
+
+  # --- Velocity limits --------------------------------------------------------
+  velocity_limits:
+    plate_x: 0.5    # m/s
+    plate_y: 0.5    # m/s
+    plate_yaw: 1.0  # rad/s
+
+  # --- Effort limits (for ros2_control) ---------------------------------------
+  effort_limits:
+    plate_x: 100.0   # N
+    plate_y: 100.0   # N
+    plate_yaw: 50.0  # Nm
+
+  # --- Joint damping/friction (for simulation stability) ----------------------
+  dynamics:
+    plate_x:
+      damping: 10.0   # N·s/m
+      friction: 5.0   # N
+    plate_y:
+      damping: 10.0
+      friction: 5.0
+    plate_yaw:
+      damping: 5.0    # Nm·s/rad
+      friction: 2.0   # Nm
+
+  # --- Arm mount pose on plate_top (in plate_top frame) -----------------------
+  # plate_top origin is at plate centre, top surface at z=0
+  arm_mount:
+    xyz: [-0.2, 0.0, 0.025]   # arm base_link position relative to plate_top centre
+    rpy: [0.0, 0.0, 0.0]      # arm yaw relative to plate_top
+
+  # --- Harvest bucket mount pose on plate_top ---------------------------------
+  bucket_mount:
+    xyz: [0.3, 0.0, 0.025]    # bucket centre relative to plate_top centre
+    rpy: [0.0, 0.0, 0.0]
+
+  # --- Sensors on plate_top ---------------------------------------------------
+  lidar:
+    enabled: true
+    model: "gpu_lidar"        # or "lidar" for CPU ray casting
+    update_rate: 10.0         # Hz
+    horizontal_fov: 270.0     # degrees
+    vertical_fov: 0.0         # 2D lidar
+    range_min: 0.15
+    range_max: 10.0
+    resolution: 0.00436       # ~0.25 deg (1080 beams over 270 deg)
+    pose_on_plate:
+      xyz: [0.5, 0.0, 0.15]   # front centre of plate, slightly raised
+      rpy: [0.0, 0.0, 0.0]
+
+  imu:
+    enabled: true
+    update_rate: 100.0        # Hz
+    pose_on_plate:
+      xyz: [0.0, 0.0, 0.1]    # plate centre, raised
+      rpy: [0.0, 0.0, 0.0]
+    noise:
+      orientation_stddev: 0.001
+      angular_velocity_stddev: 0.001
+      linear_acceleration_stddev: 0.01
+
+  # --- Initial pose (where the plate spawns) ----------------------------------
+  initial_pose:
+    x: 0.0
+    y: 0.0
+    yaw: 0.0
+
+  # --- Collision/visual properties --------------------------------------------
+  collision:
+    plate_top:
+      # Thin box at z=0 for ground contact prevention
+      size: [1.0, 0.8, 0.01]
+      pose: [0.0, 0.0, -0.005]
+    plate_body:
+      # Main plate volume
+      size: [1.0, 0.8, 0.04]
+      pose: [0.0, 0.0, -0.03]
+
+  visual:
+    colour: [0.3, 0.3, 0.35, 1.0]  # dark grey

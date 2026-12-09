@@ -1,0 +1,10 @@
+/**:
+  ros__parameters:
+    max_pending_images: 2
+    # Source-image age in ROS time (simulation time with use_sim_time).
+    tf_pending_max_age_s: 0.25
+    # Dead/paused-clock watchdog only. No executor thread waits for this budget.
+    tf_pending_wall_timeout_s: 15.0
+    tf_poll_period_wall_s: 0.02
+    # Both older AND newer latest transforms must satisfy this bound.
+    tf_latest_max_skew_s: 0.05

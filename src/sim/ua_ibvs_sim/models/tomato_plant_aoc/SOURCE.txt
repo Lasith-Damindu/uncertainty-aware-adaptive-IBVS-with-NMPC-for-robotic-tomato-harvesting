@@ -1,0 +1,13 @@
+Source: aoc_tomato_farm (https://github.com/.../aoc_tomato_farm), vendored from
+  /media/jetson/UBUNTU 22_0/aoc_tomato_farm-main.zip
+  unity_tomato_farm_generator/Assets/Plant/tomato.dae      -> meshes/tomato_plant.dae
+  unity_tomato_farm_generator/Assets/Plant/AG15{lef,blo,brn}*.png -> materials/textures/
+Mesh: COLLADA 1.4, Blender 3.0.1, 2023-10-19, Z_UP, <unit meter=1>.
+  6 geometries, 27126 triangles, 17597 verts, all node matrices identity.
+  Native bbox 0.8066 x 0.8057 x 1.3876 m, base at z=0.
+  NO library_materials and NO bind_material: UVs (TEXCOORD) exist on every
+  geometry but nothing binds a texture. The per-part binding in model.sdf is
+  authored here, from the node names, not read from the asset.
+  The asset contains NO FRUIT GEOMETRY. See model.config.
+Licence: see LICENSE in the source zip. Drive is read-only and may be
+  unmounted; nothing at runtime references /media.

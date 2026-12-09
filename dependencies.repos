@@ -1,0 +1,55 @@
+# Upstream ROS 2 Humble source packages this workspace is built against.
+#
+# They are NOT copied into this repository. Import them next to it with vcstool:
+#
+#   cd ~/ros2_ws/src
+#   vcs import < uncertainty-aware-adaptive-IBVS-with-NMPC-for-robotic-tomato-harvesting/dependencies.repos
+#
+# On x86_64 most of these are also available as apt binaries
+# (ros-humble-ros-gz, ros-humble-ros2-control, ros-humble-ros2-controllers,
+# ros-humble-gz-ros2-control). On aarch64 (Jetson) the ROS build farm publishes
+# no Humble binaries for ros_gz / gz_ros2_control, so build them from source.
+#
+# Branches below are the ones checked out in the development workspace.
+repositories:
+  ros_gz:
+    type: git
+    url: https://github.com/gazebosim/ros_gz.git
+    version: humble
+  gz_ros2_control:
+    type: git
+    url: https://github.com/ros-controls/gz_ros2_control.git
+    version: humble
+  ros2_control:
+    type: git
+    url: https://github.com/ros-controls/ros2_control.git
+    version: humble
+  ros2_controllers:
+    type: git
+    url: https://github.com/ros-controls/ros2_controllers.git
+    version: humble
+  control_msgs:
+    type: git
+    url: https://github.com/ros-controls/control_msgs.git
+    version: humble
+  realtime_tools:
+    type: git
+    url: https://github.com/ros-controls/realtime_tools.git
+    version: humble
+  ros2_control_cmake:
+    type: git
+    url: https://github.com/ros-controls/ros2_control_cmake.git
+    version: master
+  kinematics_interface:
+    type: git
+    url: https://github.com/ros-controls/kinematics_interface.git
+    version: humble
+  generate_parameter_library:
+    type: git
+    url: https://github.com/PickNikRobotics/generate_parameter_library.git
+    version: humble
+  backward_ros:
+    type: git
+    # The development copy had no git metadata (package version 1.0.8);
+    # the default branch is used. Pin a tag if a build breaks.
+    url: https://github.com/pal-robotics/backward_ros.git

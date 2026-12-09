@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>ua_ibvs_msgs</name>
+  <version>0.2.0</version>
+  <description>
+    The frozen interface for UA-DIBVS-NMPC (uncertainty-aware deep adaptive
+    IBVS with nonlinear model predictive control).
+
+    VisualFeatures.msg carries the feature vector s, its covariance Sigma_s,
+    the range estimate and its sigma, and the four confidence components.
+    ServoState.msg carries what the controller did and why.
+
+    ua_ibvs_perception and ua_ibvs_control communicate ONLY through these two
+    messages -- no shared globals, no cross-package imports. That constraint is
+    what makes the ablation study and any future compute split possible.
+
+    Deliberately separate from the archived potato_arm_msgs: PotatoDetection.msg
+    is on the live hardware grasp path and must not move under it.
+
+    See docs/ua_ibvs/DESIGN.md section 4. The field layout is unchanged from the
+    ROS 1 definition; only the Header type is now fully qualified, as ROS 2
+    requires. See docs/migration/ROS2_PORT.md M-01.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>rosidl_default_generators</buildtool_depend>
+
+  <depend>std_msgs</depend>
+
+  <exec_depend>rosidl_default_runtime</exec_depend>
+  <member_of_group>rosidl_interface_packages</member_of_group>
+
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

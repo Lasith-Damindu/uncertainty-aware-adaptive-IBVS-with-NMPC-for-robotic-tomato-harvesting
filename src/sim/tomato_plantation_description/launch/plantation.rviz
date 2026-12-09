@@ -1,0 +1,140 @@
+# RViz 2 config for view_plantation.launch.py.
+#
+# PORTED FROM ROS 1 rviz. Every `Class:` here was an `rviz/*` name, which rviz2
+# resolves through pluginlib and does not find:
+#
+#   [ERROR] [rviz2]: PluginlibFactory: The plugin for class 'rviz/Displays'
+#   failed to load. Error: According to the loaded plugin descriptions the
+#   class rviz/Displays with base class type rviz_common::Panel does not exist.
+#
+# The mapping, and it is not one prefix but two -- panels moved to rviz_common,
+# displays and view controllers to rviz_default_plugins:
+#
+#   rviz/Displays    -> rviz_common/Displays
+#   rviz/Grid        -> rviz_default_plugins/Grid
+#   rviz/RobotModel  -> rviz_default_plugins/RobotModel
+#   rviz/TF          -> rviz_default_plugins/TF
+#   rviz/Orbit       -> rviz_default_plugins/Orbit
+#
+# THE ROBOTMODEL DISPLAY ALSO CHANGED ITS INPUT, and getting only the class
+# name right leaves an empty view. ROS 1 read the description out of a PARAMETER
+# (`Robot Description: robot_description`); ROS 2 subscribes to a TOPIC. So the
+# `Robot Description` key is replaced by `Description Source: Topic` plus a
+# `Description Topic` block, and `TF Prefix` is dropped -- it no longer exists.
+#
+# `Durability Policy: Transient Local` is load-bearing, not boilerplate.
+# robot_state_publisher publishes /robot_description once, latched. A VOLATILE
+# subscriber that connects after that moment never receives it, and the symptom
+# is an RViz that runs perfectly and shows no plant at all. Matches
+# potato_arm_bringup/rviz/pick_place.rviz, which is the ported config this one
+# follows.
+#
+# Fixed Frame `world` is the URDF's own root link (verified: the generated
+# plantation URDFs have exactly one root and it is `world`).
+#
+# No per-link `Links:` block: plantation_harvest has 5211 links, and enumerating
+# them here would make this file unreadable and unmergeable. RViz fills in the
+# defaults.
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 70
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+      Splitter Ratio: 0.5
+    Tree Height: 600
+  - Class: rviz_common/Views
+    Expanded:
+      - /Current View1
+    Name: Views
+    Splitter Ratio: 0.5
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.5
+      Cell Size: 0.5
+      Class: rviz_default_plugins/Grid
+      Color: 160; 160; 164
+      Enabled: true
+      Line Style:
+        Line Width: 0.029999999329447746
+        Value: Lines
+      Name: Grid
+      Normal Cell Count: 0
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Plane: XY
+      Plane Cell Count: 20
+      Reference Frame: <Fixed Frame>
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Collision Enabled: false
+      Description File: ""
+      Description Source: Topic
+      Description Topic:
+        Depth: 5
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /robot_description
+      Enabled: true
+      Mass Properties:
+        Inertia: false
+        Mass: false
+      Name: RobotModel
+      TF Prefix: ""
+      Update Interval: 0
+      Value: true
+      Visual Enabled: true
+    - Class: rviz_default_plugins/TF
+      Enabled: false
+      Frame Timeout: 15
+      Marker Scale: 0.1
+      Name: TF
+      Show Arrows: true
+      Show Axes: true
+      Show Names: false
+      Update Interval: 0
+      Value: false
+  Enabled: true
+  Global Options:
+    Background Color: 235; 238; 240
+    Fixed Frame: world
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+      Line color: 128; 128; 0
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 5.5
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.05999999865889549
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Focal Point:
+        X: 1
+        Y: 0.6
+        Z: 1.4
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05000000074505806
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.009999999776482582
+      Pitch: 0.25
+      Target Frame: <Fixed Frame>
+      Value: Orbit (rviz_default_plugins)
+      Yaw: 2.4
+    Saved: ~

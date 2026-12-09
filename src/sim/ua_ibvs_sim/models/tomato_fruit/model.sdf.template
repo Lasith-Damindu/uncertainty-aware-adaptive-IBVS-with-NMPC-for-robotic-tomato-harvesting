@@ -1,0 +1,231 @@
+<?xml version="1.0"?>
+<!--
+  TEMPLATE, not a loadable model. fruit_field.py substitutes the {{...}} fields
+  and spawns one instance per anchor in config/fruit_anchors.yaml. It is a
+  template rather than a fixed model because each fruit needs its OWN detach
+  topic, its own radius, mass, ripeness colour and inertia.
+
+  ============================================================================
+  WHAT THE PORT CHANGED HERE, AND WHY IT IS AN IMPROVEMENT (ROS2_PORT.md M-30)
+  ============================================================================
+  Under Gazebo Classic the pedicel was a spring-damper INTEGRATED IN A ROS NODE
+  (abscission_node.py) and applied through libgazebo_ros_force.so, because -
+  quoting that node's own header - "Gazebo Classic has no breakable joint, and
+  no detachable-joint plugin is installed on this machine".
+
+  BOTH HALVES OF THAT ARE FALSE UNDER FORTRESS, and the model changes to suit:
+
+  1. THE SPRING IS NOW THE ENGINE'S. MEASURED and recorded in the development notes:
+     "Gazebo Classic ignored <spring_stiffness> on revolute joints. DART
+     honours it" - a 2.0 N wrench deflects the fruit 1.250 mm against a
+     1.225 mm prediction from F*L^2/k, returning to 0.000000 m on release. So
+     the pedicel below is a REAL joint with real stiffness, integrated by DART
+     at the physics rate rather than by a Python node at 50 Hz.
+
+     This fixes the limitation the ROS 1 node documented and could not escape:
+     "It applies force to the fruit but NOT the equal and opposite reaction to
+     the truss, so pulling a fruit does not bend its own truss." A real joint
+     carries the reaction. Pulling a fruit now bends the truss it hangs from,
+     which is the behaviour a harvesting controller actually has to fight.
+
+  2. THE BREAK IS NOW THE SIMULATOR'S. `ignition-gazebo6-detachable-joint-
+     system` IS installed here - VERIFIED on this machine at
+     /usr/lib/aarch64-linux-gnu/ign-gazebo-6/plugins/. It severs the joint on
+     a message, so a picked fruit is genuinely separated rather than having a
+     node stop pushing it.
+
+  CONSEQUENCE FOR SCORING, AND IT IS NOT COSMETIC. Under Classic a "pick" was
+  scored as "the fruit followed the gripper on retreat" because nothing held it
+  in the first place (cherry_tomato shipped with <gravity>0</gravity>). Here
+  the fruit is really attached, really has weight, and really must be pulled
+  off: abscission_node.py watches the pedicel STRETCH, converts it to tension
+  through the same stiffness declared below, and detaches only when the
+  measured tension exceeds this fruit's ripeness-dependent threshold. A grasp
+  that does not pull hard enough now fails for a physical reason.
+
+  THE PLUGIN LIVES IN THE FRUIT, NOT IN THE PLANT. DetachableJoint creates a
+  fixed joint between <parent_link> in the model hosting the plugin and
+  <child_link> in <child_model>. Hosting it here means the 127-link scaffold
+  needs no per-fruit edit at all - 18 fruit are 18 spawns, not 18 injections
+  into a 250 kB SDF. The joint is symmetric, so which side hosts it has no
+  physical consequence.
+
+  GRAVITY IS ON, unlike cherry_tomato. That model disabled gravity to fake a
+  pedicel; there is a real one here, so the fruit's weight is a load the
+  pedicel actually carries and the grasp actually has to support during the
+  carry. A fruit whose pedicel is severed while the jaws are empty falls, which
+  is the correct outcome and is how a failed pick is distinguished from a
+  successful one without consulting ground truth.
+-->
+<sdf version="1.6">
+  <model name="{{NAME}}">
+    <link name="fruit">
+      <inertial>
+        <mass>{{MASS}}</mass>
+        <!-- Solid sphere: I = 2/5 m r^2, computed per fruit by the spawner. -->
+        <inertia>
+          <ixx>{{INERTIA}}</ixx><ixy>0</ixy><ixz>0</ixz>
+          <iyy>{{INERTIA}}</iyy><iyz>0</iyz>
+          <izz>{{INERTIA}}</izz>
+        </inertia>
+      </inertial>
+
+      <collision name="collision">
+        <geometry><sphere><radius>{{RADIUS}}</radius></sphere></geometry>
+        <surface>
+          <friction>
+            <!-- The <ode> block is INERT under Fortress (the engine is DART -
+                 the development notes, ROS2_PORT.md M-14) and is kept only as the record
+                 of the Classic tuning. DART reads the <ode> friction
+                 coefficients through SDF's common friction element, so mu/mu2
+                 DO still apply; kp/kd/min_depth/max_vel below do NOT. Do not
+                 re-tune them expecting an effect - measure instead. -->
+            <ode><mu>{{MU}}</mu><mu2>{{MU}}</mu2></ode>
+          </friction>
+          <contact>
+            <ode>
+              <kp>{{KP}}</kp>
+              <kd>{{KD}}</kd>
+              <min_depth>{{MIN_DEPTH}}</min_depth>
+              <max_vel>{{MAX_VEL}}</max_vel>
+            </ode>
+          </contact>
+        </surface>
+        <max_contacts>8</max_contacts>
+      </collision>
+
+      <visual name="visual">
+        <geometry><sphere><radius>{{RADIUS}}</radius></sphere></geometry>
+        <material>
+          <!-- INLINE, not a <script> material. Fortress dropped Ogre .material
+               script support; a <script><uri> here renders the fruit flat
+               white, which the HSV detector then never segments - it presents
+               as "the pipeline never sees a tomato" three layers downstream.
+               The RGB values are the ones tomato.material declared for this
+               ripeness stage, substituted by the spawner. -->
+          <ambient>{{COL_AMBIENT}}</ambient>
+          <diffuse>{{COL_DIFFUSE}}</diffuse>
+          <specular>0.30 0.30 0.30 1</specular>
+        </material>
+      </visual>
+
+      <!-- THE CALYX, D-51. Five VISUAL-ONLY sepal boxes at the pole where the
+           pedicel attaches, no collision geometry, so they add zero mass
+           and cannot destabilise the fruit's contact/abscission physics
+           (docs/ua_ibvs/DESIGN_DECISIONS.md D-51 records the decision and
+           why visual-only is the default here, matching
+           generate_plantation.py's own `_calyx`, which this MUST match:
+           see `fruit_field.calyx_visuals_sdf`). Substituted per fruit
+           because sepal size scales with THIS fruit's own sampled radius,
+           and orientation follows the pedicel tip's actual direction, not
+           an assumed "up": a bare sphere spawns with no rotation, so this
+           is the one place that direction has to be supplied explicitly.
+           Empty string, i.e. no calyx, if the cultivar's polar_ratio could
+           not be resolved at startup (logged there, once, loudly). -->
+{{CALYX_VISUALS}}
+
+      <!-- Low, because unlike cherry_tomato this body has gravity AND a real
+           pedicel joint to arrest it. High decay here would mask a failing
+           pedicel by damping out the very ring-down that reveals it. -->
+      <velocity_decay>
+        <linear>{{DECAY_LIN}}</linear>
+        <angular>{{DECAY_ANG}}</angular>
+      </velocity_decay>
+    </link>
+
+{{TWIST_BLOCK}}
+
+    <!-- ===================== THE PEDICEL, AS A REAL JOINT =====================
+         Attaches this fruit to the scaffold link named in fruit_anchors.yaml.
+         DetachableJoint makes it a FIXED joint that can be severed on a
+         message; the compliance the fruit shows before it breaks is the
+         scaffold's own truss and pedicel joints, which carry real
+         <spring_stiffness> that DART honours.
+
+         detach_topic is UNIQUE PER FRUIT so abscission_node can pick off one
+         fruit without touching its neighbours. A shared topic would detach the
+         whole crop on the first successful pick.
+
+         RE-ATTACHMENT EXISTS, and is deliberately not used. VERIFIED by
+         inspecting the installed plugin: gz-sim 6.18 advertises
+         `<child_model>/detachable_joint/attach` and `/state` alongside
+         `/detach`, so a severed pedicel CAN be restored.
+
+         A scene reset still respawns the crop rather than re-attaching it,
+         because re-attach restores the JOINT and not the fruit's state: the
+         body keeps the pose and velocity it had when it hit the floor, and
+         the joint is recreated wherever the two links happen to be. That
+         gives a plant with fruit hanging at the wrong offsets, which is worse
+         than no reset at all because it looks right. Respawning puts every
+         fruit back at its measured anchor.
+
+         The `/state` topic IS worth having: it reports attach/detach
+         transitions from the simulator's own side, which is the only
+         independent check that a detach message actually landed. Note that
+         gz-sim 6 derives the DEFAULT topic names from the CHILD model, so
+         every fruit here would share `/model/single_plant/detachable_joint/*`
+         if <detach_topic> were omitted: one detach would drop the whole
+         crop. That is why it is set explicitly per fruit.
+
+         WHICH PLUGIN is fruit_field's `pedicel_plugin` (fruit_field.
+         pedicel_plugin_sdf). harvest (default since v6 step 1):
+         harvest::PedicelBreak, the same fixed weld on the same detach_topic,
+         which also checks the failure envelope EVERY PHYSICS STEP once
+         abscission_node_enhanced arms it. upstream: the DetachableJoint
+         described above, broken only by the node's detach message. -->
+    {{PEDICEL_PLUGIN}}
+
+    <!-- ================= THE CARRY WELD, fruit <-> gripper =================
+         SECOND DetachableJoint, to the jaw instead of the plant. It is what
+         holds a picked fruit through the transfer, and it is a REAL FIXED
+         JOINT, not friction.
+
+         WHY A WELD AND NOT FRICTION. D-40 capped grip force at the cultivar's
+         non-bruising 6.0 N, which gives a friction hold of 2*mu*N = 8.16 N,
+         deliberately BELOW a green fruit's 9.0 N detachment force. That cap is
+         a real result and is kept; this weld does not raise the grip force and
+         does not touch the tactile chain. It engages only AFTER close and
+         abscission have already succeeded, so the grasp-time selectivity D-40
+         reports is still measured on the way in. See D-42.
+
+         MEASURED, gz-sim 6.18.0: a re-attached body held 20 N for 4 s with
+         0.0 m displacement (bit-identical pose); the same body free travelled
+         1845.9 m. `attach` creates the joint AT THE CURRENT RELATIVE POSE, so
+         welding a fruit already sitting between the jaws IS the grasp.
+
+         IT LOADS ATTACHED, AND THAT IS THE ONE HAZARD HERE.
+         =================================================
+         DetachableJoint forms its joint on the first update, so at spawn every
+         fruit is briefly welded to the jaw as well as to its pedicel, across
+         whatever gap happens to separate them, because a fixed joint holds two
+         bodies where they ARE rather than pulling them together. fruit_field
+         therefore waits for a real current-state message, then severs and VERIFIES
+         the severance before reporting the fruit hung.
+
+         That verification is not ceremony. A dropped detach here welds the
+         fruit to the gripper from t=0, and the failure is close to invisible:
+         the fruit tracks the jaw perfectly, every carry "succeeds", and the
+         whole run reports a flawless harvest of fruit that were never picked.
+         A lost gz-transport publish is a MEASURED failure mode on this stack
+         (the development notes), so this one is checked rather than assumed.
+
+         Topics are UNIQUE PER FRUIT for the same reason the pedicel's are: the
+         plugin derives defaults from the CHILD model, so every fruit would
+         otherwise share /model/robovam_sim/detachable_joint/* and one attach
+         would weld the entire crop to the gripper. -->
+    <plugin filename="{{GRIP_PLUGIN_PATH}}" name="harvest::GripperJoint">
+      <parent_link>fruit</parent_link>
+      <child_model>{{ARM_MODEL}}</child_model>
+      <child_link>{{JAW_LINK}}</child_link>
+      <attach_topic>{{GRIP_ATTACH_TOPIC}}</attach_topic>
+      <detach_topic>{{GRIP_DETACH_TOPIC}}</detach_topic>
+      <output_topic>{{GRIP_STATE_TOPIC}}</output_topic>
+      <state_period_wall_s>{{GRIP_STATE_PERIOD_WALL_S}}</state_period_wall_s>
+      <suppress_child_warning>true</suppress_child_warning>
+    </plugin>
+    <!-- Optional extra plugins (fruit_field `fruit_odom_hz` > 0: a per-fruit
+         OdometryPublisher, sim-stamped pose for the hanging-fruit rig). Empty
+         by default, so the scene is unchanged. -->
+    {{EXTRA_PLUGINS}}
+  </model>
+</sdf>

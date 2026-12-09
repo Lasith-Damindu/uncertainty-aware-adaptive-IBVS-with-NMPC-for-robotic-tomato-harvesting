@@ -1,0 +1,9 @@
+#!/bin/bash
+# Launcher for the tomato harvest experiment UI (Part B).
+# Sources the workspace, then runs the installed console script.
+# Install: symlink this onto PATH, e.g.
+#   ln -s /home/jetson/ros2_ws/install/tomato_exp_ui/share/tomato_exp_ui/desktop/tomato-exp-ui \
+#         ~/.local/bin/tomato-exp-ui
+set -e
+source /home/jetson/ros2_ws/src/uncertainty-aware-adaptive-IBVS-with-NMPC-for-robotic-tomato-harvesting/setup_env.sh
+exec ros2 run tomato_exp_ui tomato_exp_ui "$@"

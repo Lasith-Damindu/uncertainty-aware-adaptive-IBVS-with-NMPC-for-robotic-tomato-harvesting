@@ -1,0 +1,103 @@
+# uncertainty_node tuning. No magic numbers in source -- everything the node
+# reads is here, and every value states where it came from.
+#
+# source: MEASURED   -> measured on this rig, with the method named
+# source: HARDWARE   -> a property of the sensor, from its datasheet or SDK
+# source: DERIVED    -> computed from another entry here
+# source: TODO-CITE  -> a biological/physical constant with no attribution yet
+# source: CHOICE     -> a tuning choice, with the reasoning given
+
+# ---------------------------------------------------------------------------
+# FRUIT GEOMETRY -- the a-priori that makes the radius range branch possible
+# ---------------------------------------------------------------------------
+# Nominal cherry-tomato radius. The radius branch Z = fx*R/r is only as good as
+# this number, and a fruit 20% off nominal yields a range 20% off. That error is
+# measured by EXPERIMENTS.md H5 rather than hidden.
+# ROS 2 parameter file. `/**` matches any node name in any namespace, so
+# this file loads whether uncertainty_node is launched bare, renamed for an
+# ablation arm, or pushed into a namespace. See docs/migration/ROS2_PORT.md M-07.
+/**:
+  ros__parameters:
+    fruit_radius_m: 0.020            # source: TODO-CITE (matches the sim model and
+                                     # ibvs_node's ~fruit_radius_m default)
+    # 1-sigma spread of fruit radius across a truss. Dominates sigma_Z on the
+    # radius branch, which is the honest cost of the method.
+    fruit_radius_sigma_m: 0.004      # source: TODO-CITE -- needs a real population
+                                     # measurement before any H5 result is quoted
+
+    # Sub-pixel silhouette loss. MEASURED against Gazebo over 0.17..0.25 m with the
+    # detector's val_min fixed: r_blob = 1.011*r_geometric - 0.945 px, residual
+    # 0.21 px. A constant offset, not a scale error. Uncorrected it makes a fruit at
+    # 0.215 m read as 0.222 m.
+    radius_bias_px: 0.95             # source: MEASURED
+
+    # ---------------------------------------------------------------------------
+    # STEREO DEPTH BRANCH
+    # ---------------------------------------------------------------------------
+    depth_disk_frac: 0.6             # source: CHOICE -- sample inside the blob so
+                                     # the rim, where the mask is least trustworthy
+                                     # and the surface most oblique, is excluded
+    depth_min_px: 5                  # source: CHOICE -- below this the median is
+                                     # not meaningfully more robust than one pixel
+    depth_mad_k: 3.0                 # source: CHOICE -- 3 MAD is ~3 sigma for
+                                     # Gaussian noise after the 1.4826 scaling
+    # depth_floor_m is NOT set here. It is a property of the camera, not a
+    # tunable: the node defaults it to potato_arm_description/config/
+    # gemini305.yaml range.operating_min_m, and uncertainty.launch.py passes
+    # the same value (D-55). Restating it here would override both.
+    depth_ceil_m: 2.0                # source: CHOICE -- beyond the workspace
+
+    # ---------------------------------------------------------------------------
+    # CONFIDENCE
+    # ---------------------------------------------------------------------------
+    # Range uncertainty at which c_depth falls to 1/e.
+    sigma_z_ref_m: 0.010             # source: CHOICE -- 10 mm is roughly the
+                                     # pre-grasp tolerance this rig works to
+
+    # The simulated HSV detector reports no probability. false selects the DECLARED
+    # box-squareness surrogate in uncertainty.py; set true on the hardware path,
+    # where PotatoDetection.confidence is a real YOLO score.
+    detector_has_score: false        # source: MEASURED (sim detector has no score)
+    surrogate_k: 2.0                 # source: CHOICE -- decay rate of the surrogate
+
+    # Aggregation weights. w_heatmap is ZERO because no keypoint model exists in
+    # this workspace; the component is published as NaN and aggregate() renormalises
+    # over what is present rather than substituting a neutral value. Raising this
+    # above zero without a keypoint model does nothing except document an intent.
+    # See DESIGN_DECISIONS.md D-12.
+    w_detector: 0.30                 # source: CHOICE
+    w_heatmap: 0.00                  # source: MEASURED -- component unavailable
+    w_depth: 0.35                    # source: CHOICE
+    w_temporal: 0.35                 # source: CHOICE
+
+    # ---------------------------------------------------------------------------
+    # TRACKER
+    # ---------------------------------------------------------------------------
+    kf_meas_px: 3.0                  # source: CHOICE -- centroid noise, px
+    kf_meas_r_px: 2.0                # source: CHOICE -- radius noise, px
+    kf_accel_px_s2: 400.0            # source: CHOICE -- how hard an image feature
+                                     # may accelerate; the one physically meaningful
+                                     # process-noise knob
+    kf_conf_floor: 0.05              # source: CHOICE -- bounds the 1/c inflation of
+                                     # R so zero confidence cannot zero the Kalman
+                                     # gain and silently freeze a track
+    miss_tolerance: 3                # source: CHOICE -- frames a track may coast
+    assignment: greedy               # greedy | hungarian. Greedy is the default:
+                                     # the fruit are far apart relative to their
+                                     # gates. See DESIGN_DECISIONS.md D-13.
+    d_max_px: 120.0                  # source: CHOICE -- Euclidean ceiling applied
+                                     # ON TOP of the chi-square gate, so a
+                                     # covariance grown during a long coast cannot
+                                     # open the gate without limit
+
+    # ---------------------------------------------------------------------------
+    # GAIN SCHEDULE (published for inspection; the controller consumes it later)
+    # ---------------------------------------------------------------------------
+    lambda_min: 0.10                 # source: CHOICE -- the SAFE end. A NaN
+                                     # confidence returns this, never lambda_max.
+    lambda_max: 0.60                 # source: MEASURED -- ibvs_node's tuned
+                                     # ~lambda on this rig
+    gain_mode: linear                # linear | exponential. Separate claims, so
+                                     # separate flags -- see DESIGN.md section 3.4.
+    kappa: 0.02                      # source: CHOICE -- only read when
+                                     # gain_mode: exponential

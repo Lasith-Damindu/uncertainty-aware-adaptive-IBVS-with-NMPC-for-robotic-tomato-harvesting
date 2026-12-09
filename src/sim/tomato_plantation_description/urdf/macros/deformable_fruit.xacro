@@ -1,0 +1,294 @@
+<?xml version="1.0"?>
+<!--
+  deformable_fruit.xacro
+  ======================
+  Hand-authorable entry point for a single deformable tomato.
+
+  For anything larger than a handful of fruit use scripts/generate_plantation.py
+  instead: xacro has no loop construct, so an N-node shell has to be written out
+  N times, and macro recursion at N=26 is both slow to expand and unreadable.
+  This file exists so you can drop ONE tomato into an existing scene (a gripper
+  test bench, a MoveIt demo) without running the generator.
+
+  PHYSICS  (see README for derivations)
+    k_r = 4*pi*E*R/N          radial node spring          [N/m]
+    k_t = k_r / (2*(1+nu))    tangential, from G = E/(2(1+nu))
+    c   = 2*zeta*sqrt(k*m)    damping, zeta ~= tan_delta/2
+    kp  = 2*E*/sqrt(R*d0)     Hertz contact, E* = E/(1-nu^2)
+
+  USAGE
+    <xacro:include filename="$(find tomato_plantation_description)/urdf/macros/deformable_fruit.xacro"/>
+    <xacro:tomato_fruit name="t1" parent="gripper_bench" cultivar="round"
+                        stage="red" lod="2" xyz="0 0 0.4"/>
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- ==================================================================
+       Cultivar and ripeness tables. Kept inline rather than loaded from
+       YAML so this file works on every xacro version (load_yaml is not
+       available everywhere). Values mirror config/tomato_biophysics.yaml
+       and that file remains the source of truth.
+       ================================================================== -->
+  <xacro:property name="CULTIVARS" value="${
+    dict(
+      cherry          = dict(d=0.028, pr=1.00, m=0.012, es=1.25, sh='cherry'),
+      grape           = dict(d=0.022, pr=1.45, m=0.009, es=1.30, sh='grape'),
+      cocktail        = dict(d=0.040, pr=0.96, m=0.035, es=1.12, sh='cocktail'),
+      campari         = dict(d=0.045, pr=0.90, m=0.050, es=1.08, sh='campari'),
+      plum            = dict(d=0.042, pr=1.62, m=0.070, es=1.18, sh='plum'),
+      round           = dict(d=0.065, pr=0.89, m=0.130, es=1.00, sh='round'),
+      truss_tov       = dict(d=0.060, pr=0.90, m=0.105, es=1.05, sh='truss_tov'),
+      beefsteak       = dict(d=0.098, pr=0.80, m=0.380, es=0.88, sh='beefsteak'),
+      pear            = dict(d=0.026, pr=1.46, m=0.014, es=1.20, sh='pear'),
+      heirloom_ribbed = dict(d=0.085, pr=0.70, m=0.250, es=0.82, sh='heirloom_ribbed'))}"/>
+
+  <xacro:property name="STAGES" value="${
+    dict(
+      green     = dict(E=1.90e6, nu=0.42, td=0.11, r=0.31, g=0.45, b=0.16),
+      breaker   = dict(E=1.05e6, nu=0.41, td=0.14, r=0.58, g=0.60, b=0.22),
+      turning   = dict(E=0.78e6, nu=0.40, td=0.17, r=0.76, g=0.50, b=0.16),
+      pink      = dict(E=0.56e6, nu=0.39, td=0.21, r=0.83, g=0.36, b=0.20),
+      light_red = dict(E=0.42e6, nu=0.38, td=0.25, r=0.86, g=0.22, b=0.14),
+      red       = dict(E=0.31e6, nu=0.37, td=0.29, r=0.80, g=0.09, b=0.08))}"/>
+
+  <xacro:property name="MU"      value="0.68"/>   <!-- against rubber pads -->
+  <xacro:property name="D0"      value="0.002"/>  <!-- Hertz reference indent -->
+  <xacro:property name="STRAIN"  value="0.22"/>   <!-- rupture strain -->
+
+  <!-- ==================================================================
+       One shell node: three orthogonal prismatic joints (two tangential,
+       one radial) carrying linear spring-dampers. The node mass is split
+       across all three bodies so no link is near-massless.
+       ================================================================== -->
+  <xacro:macro name="shell_node" params="name core idx
+                                         nx ny nz t1x t1y t1z t2x t2y t2z
+                                         px py pz r_node m_seg
+                                         k_r k_t c_r c_t lim_r_lo lim_r_hi lim_t
+                                         cr cg cb kp kd">
+    <link name="${name}_n${idx}_a1">
+      <inertial>
+        <origin xyz="${px} ${py} ${pz}"/>
+        <mass value="${m_seg}"/>
+        <inertia ixx="${0.4*m_seg*r_node*r_node*0.25}" ixy="0" ixz="0"
+                 iyy="${0.4*m_seg*r_node*r_node*0.25}" iyz="0"
+                 izz="${0.4*m_seg*r_node*r_node*0.25}"/>
+      </inertial>
+    </link>
+    <link name="${name}_n${idx}_a2">
+      <inertial>
+        <origin xyz="${px} ${py} ${pz}"/>
+        <mass value="${m_seg}"/>
+        <inertia ixx="${0.4*m_seg*r_node*r_node*0.25}" ixy="0" ixz="0"
+                 iyy="${0.4*m_seg*r_node*r_node*0.25}" iyz="0"
+                 izz="${0.4*m_seg*r_node*r_node*0.25}"/>
+      </inertial>
+    </link>
+    <link name="${name}_n${idx}">
+      <inertial>
+        <origin xyz="${px} ${py} ${pz}"/>
+        <mass value="${m_seg}"/>
+        <inertia ixx="${0.4*m_seg*r_node*r_node}" ixy="0" ixz="0"
+                 iyy="${0.4*m_seg*r_node*r_node}" iyz="0"
+                 izz="${0.4*m_seg*r_node*r_node}"/>
+      </inertial>
+      <visual>
+        <origin xyz="${px} ${py} ${pz}"/>
+        <geometry><sphere radius="${r_node}"/></geometry>
+        <material name="tomato_flesh">
+          <color rgba="${cr} ${cg} ${cb} 1"/>
+        </material>
+      </visual>
+      <collision>
+        <origin xyz="${px} ${py} ${pz}"/>
+        <geometry><sphere radius="${r_node}"/></geometry>
+      </collision>
+    </link>
+
+    <joint name="${name}_n${idx}_t1" type="prismatic">
+      <parent link="${core}"/><child link="${name}_n${idx}_a1"/>
+      <axis xyz="${t1x} ${t1y} ${t1z}"/>
+      <limit lower="${-lim_t}" upper="${lim_t}"
+             effort="${k_t*lim_t}" velocity="1.0"/>
+      <dynamics damping="${c_t}" friction="0.0"/>
+    </joint>
+    <joint name="${name}_n${idx}_t2" type="prismatic">
+      <parent link="${name}_n${idx}_a1"/><child link="${name}_n${idx}_a2"/>
+      <axis xyz="${t2x} ${t2y} ${t2z}"/>
+      <limit lower="${-lim_t}" upper="${lim_t}"
+             effort="${k_t*lim_t}" velocity="1.0"/>
+      <dynamics damping="${c_t}" friction="0.0"/>
+    </joint>
+    <joint name="${name}_n${idx}_r" type="prismatic">
+      <parent link="${name}_n${idx}_a2"/><child link="${name}_n${idx}"/>
+      <axis xyz="${nx} ${ny} ${nz}"/>
+      <limit lower="${lim_r_lo}" upper="${lim_r_hi}"
+             effort="${k_r*-lim_r_lo}" velocity="1.0"/>
+      <dynamics damping="${c_r}" friction="0.0"/>
+    </joint>
+
+    <!-- Spring stiffness is not a URDF concept. These tags are carried into
+         the SDF joint by the urdf->sdf converter. If your build ignores
+         them, run scripts/inject_sdf_springs.py on the converted SDF. -->
+    <gazebo reference="${name}_n${idx}_t1">
+      <implicitSpringDamper>true</implicitSpringDamper>
+      <springStiffness>${k_t}</springStiffness>
+      <springReference>0</springReference>
+    </gazebo>
+    <gazebo reference="${name}_n${idx}_t2">
+      <implicitSpringDamper>true</implicitSpringDamper>
+      <springStiffness>${k_t}</springStiffness>
+      <springReference>0</springReference>
+    </gazebo>
+    <gazebo reference="${name}_n${idx}_r">
+      <implicitSpringDamper>true</implicitSpringDamper>
+      <springStiffness>${k_r}</springStiffness>
+      <springReference>0</springReference>
+    </gazebo>
+    <gazebo reference="${name}_n${idx}">
+      <mu1>${MU}</mu1><mu2>${MU}</mu2>
+      <kp>${kp}</kp><kd>${kd}</kd>
+      <minDepth>0.0004</minDepth><maxVel>0.05</maxVel>
+      <selfCollide>false</selfCollide>
+    </gazebo>
+  </xacro:macro>
+
+  <!-- ==================================================================
+       A whole fruit. lod 0/1 are a single rigid body; lod 2 adds the
+       6-node octahedral deformable shell.
+       ================================================================== -->
+  <xacro:macro name="tomato_fruit" params="name parent cultivar:='round'
+                                           stage:='red' lod:=2
+                                           xyz:='0 0 0' rpy:='0 0 0'
+                                           use_mesh:=true">
+
+    <xacro:property name="C"  value="${CULTIVARS[cultivar]}"/>
+    <xacro:property name="S"  value="${STAGES[stage]}"/>
+    <xacro:property name="a"  value="${C['d']*0.5}"/>
+    <xacro:property name="c"  value="${C['d']*0.5*C['pr']}"/>
+    <xacro:property name="M"  value="${C['m']}"/>
+    <xacro:property name="E"  value="${S['E']*C['es']}"/>
+    <xacro:property name="nu" value="${S['nu']}"/>
+    <xacro:property name="zeta" value="${max(0.08, 0.5*S['td'])}"/>
+    <xacro:property name="R"  value="${(a*a*c)**(1.0/3.0)}"/>
+
+    <!-- Hertz sphere-on-plane, linearised at d0 -->
+    <xacro:property name="Es" value="${E/(1.0-nu*nu)}"/>
+    <xacro:property name="kp" value="${2.0*Es*(R*D0)**0.5}"/>
+    <xacro:property name="kd" value="${2.0*zeta*(kp*M)**0.5}"/>
+
+    <xacro:if value="${lod &lt; 2}">
+      <link name="${name}_core">
+        <inertial>
+          <mass value="${M}"/>
+          <inertia ixx="${0.2*M*(a*a+c*c)}" ixy="0" ixz="0"
+                   iyy="${0.2*M*(a*a+c*c)}" iyz="0"
+                   izz="${0.4*M*a*a}"/>
+        </inertial>
+        <visual>
+          <geometry>
+            <xacro:if value="${use_mesh}">
+              <mesh filename="package://tomato_plantation_description/meshes/fruit_${C['sh']}.obj"
+                    scale="${2*a} ${2*a} ${2*c}"/>
+            </xacro:if>
+            <xacro:unless value="${use_mesh}">
+              <sphere radius="${a}"/>
+            </xacro:unless>
+          </geometry>
+          <material name="tomato_${stage}">
+            <color rgba="${S['r']} ${S['g']} ${S['b']} 1"/>
+          </material>
+        </visual>
+        <collision><geometry><sphere radius="${R}"/></geometry></collision>
+      </link>
+      <joint name="${name}_attach" type="fixed">
+        <parent link="${parent}"/><child link="${name}_core"/>
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+      </joint>
+      <gazebo reference="${name}_core">
+        <mu1>${MU}</mu1><mu2>${MU}</mu2>
+        <kp>${kp}</kp><kd>${kd}</kd>
+        <minDepth>0.0005</minDepth><maxVel>0.05</maxVel>
+      </gazebo>
+    </xacro:if>
+
+    <xacro:unless value="${lod &lt; 2}">
+      <!-- 6-node octahedral shell -->
+      <xacro:property name="N"      value="6"/>
+      <xacro:property name="m_core" value="${0.35*M}"/>
+      <xacro:property name="m_seg"  value="${0.65*M/N/3.0}"/>
+      <xacro:property name="k_r"    value="${4.0*pi*E*R/N}"/>
+      <xacro:property name="k_t"    value="${(4.0*pi*E*R/N)/(2.0*(1.0+nu))}"/>
+      <xacro:property name="c_r"    value="${2.0*zeta*(k_r*0.65*M/N)**0.5}"/>
+      <xacro:property name="c_t"    value="${2.0*zeta*(k_t*0.65*M/N)**0.5}"/>
+      <xacro:property name="rn"     value="${0.45*R}"/>
+      <xacro:property name="ins"    value="${1.0-rn/R}"/>
+      <xacro:property name="lrl"    value="${-STRAIN*R}"/>
+      <xacro:property name="lrh"    value="${0.35*STRAIN*R}"/>
+      <xacro:property name="lt"     value="${0.45*STRAIN*R}"/>
+      <xacro:property name="kpn"    value="${kp*3.0/N}"/>
+      <xacro:property name="kdn"    value="${kd*3.0/N}"/>
+
+      <link name="${name}_core">
+        <inertial>
+          <mass value="${m_core}"/>
+          <inertia ixx="${0.2*m_core*(0.62*a*0.62*a+0.62*c*0.62*c)}" ixy="0" ixz="0"
+                   iyy="${0.2*m_core*(0.62*a*0.62*a+0.62*c*0.62*c)}" iyz="0"
+                   izz="${0.4*m_core*0.62*a*0.62*a}"/>
+        </inertial>
+        <visual>
+          <geometry><sphere radius="${0.62*a}"/></geometry>
+          <material name="tomato_${stage}">
+            <color rgba="${S['r']} ${S['g']} ${S['b']} 1"/>
+          </material>
+        </visual>
+        <collision><geometry><sphere radius="${0.55*a}"/></geometry></collision>
+      </link>
+      <joint name="${name}_attach" type="fixed">
+        <parent link="${parent}"/><child link="${name}_core"/>
+        <origin xyz="${xyz}" rpy="${rpy}"/>
+      </joint>
+      <gazebo reference="${name}_core">
+        <mu1>${MU}</mu1><mu2>${MU}</mu2><kp>${kp}</kp><kd>${kd}</kd>
+        <minDepth>0.0005</minDepth><maxVel>0.05</maxVel>
+      </gazebo>
+
+      <!-- +x  -x  +y  -y  +z  -z -->
+      <xacro:shell_node name="${name}" core="${name}_core" idx="00"
+        nx="1" ny="0" nz="0" t1x="0" t1y="1" t1z="0" t2x="0" t2y="0" t2z="1"
+        px="${ a*ins}" py="0" pz="0" r_node="${rn}" m_seg="${m_seg}"
+        k_r="${k_r}" k_t="${k_t}" c_r="${c_r}" c_t="${c_t}"
+        lim_r_lo="${lrl}" lim_r_hi="${lrh}" lim_t="${lt}"
+        cr="${S['r']}" cg="${S['g']}" cb="${S['b']}" kp="${kpn}" kd="${kdn}"/>
+      <xacro:shell_node name="${name}" core="${name}_core" idx="01"
+        nx="-1" ny="0" nz="0" t1x="0" t1y="1" t1z="0" t2x="0" t2y="0" t2z="1"
+        px="${-a*ins}" py="0" pz="0" r_node="${rn}" m_seg="${m_seg}"
+        k_r="${k_r}" k_t="${k_t}" c_r="${c_r}" c_t="${c_t}"
+        lim_r_lo="${lrl}" lim_r_hi="${lrh}" lim_t="${lt}"
+        cr="${S['r']}" cg="${S['g']}" cb="${S['b']}" kp="${kpn}" kd="${kdn}"/>
+      <xacro:shell_node name="${name}" core="${name}_core" idx="02"
+        nx="0" ny="1" nz="0" t1x="1" t1y="0" t1z="0" t2x="0" t2y="0" t2z="1"
+        px="0" py="${ a*ins}" pz="0" r_node="${rn}" m_seg="${m_seg}"
+        k_r="${k_r}" k_t="${k_t}" c_r="${c_r}" c_t="${c_t}"
+        lim_r_lo="${lrl}" lim_r_hi="${lrh}" lim_t="${lt}"
+        cr="${S['r']}" cg="${S['g']}" cb="${S['b']}" kp="${kpn}" kd="${kdn}"/>
+      <xacro:shell_node name="${name}" core="${name}_core" idx="03"
+        nx="0" ny="-1" nz="0" t1x="1" t1y="0" t1z="0" t2x="0" t2y="0" t2z="1"
+        px="0" py="${-a*ins}" pz="0" r_node="${rn}" m_seg="${m_seg}"
+        k_r="${k_r}" k_t="${k_t}" c_r="${c_r}" c_t="${c_t}"
+        lim_r_lo="${lrl}" lim_r_hi="${lrh}" lim_t="${lt}"
+        cr="${S['r']}" cg="${S['g']}" cb="${S['b']}" kp="${kpn}" kd="${kdn}"/>
+      <xacro:shell_node name="${name}" core="${name}_core" idx="04"
+        nx="0" ny="0" nz="1" t1x="1" t1y="0" t1z="0" t2x="0" t2y="1" t2z="0"
+        px="0" py="0" pz="${ c*ins}" r_node="${rn}" m_seg="${m_seg}"
+        k_r="${k_r}" k_t="${k_t}" c_r="${c_r}" c_t="${c_t}"
+        lim_r_lo="${lrl}" lim_r_hi="${lrh}" lim_t="${lt}"
+        cr="${S['r']}" cg="${S['g']}" cb="${S['b']}" kp="${kpn}" kd="${kdn}"/>
+      <xacro:shell_node name="${name}" core="${name}_core" idx="05"
+        nx="0" ny="0" nz="-1" t1x="1" t1y="0" t1z="0" t2x="0" t2y="1" t2z="0"
+        px="0" py="0" pz="${-c*ins}" r_node="${rn}" m_seg="${m_seg}"
+        k_r="${k_r}" k_t="${k_t}" c_r="${c_r}" c_t="${c_t}"
+        lim_r_lo="${lrl}" lim_r_hi="${lrh}" lim_t="${lt}"
+        cr="${S['r']}" cg="${S['g']}" cb="${S['b']}" kp="${kpn}" kd="${kdn}"/>
+    </xacro:unless>
+  </xacro:macro>
+</robot>

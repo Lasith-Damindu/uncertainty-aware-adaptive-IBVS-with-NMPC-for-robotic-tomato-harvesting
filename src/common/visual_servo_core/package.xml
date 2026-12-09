@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>visual_servo_core</name>
+  <version>0.2.0</version>
+  <description>
+    ROS-free visual-servo mathematics shared by every arm of the ablation:
+    the interaction matrix and camera Jacobian (vs_common), blob detection
+    geometry, gating, splitting and tracking (blob_geom / blob_gate /
+    blob_split / blob_track), and the drop-bucket geometry (bucket_geom).
+
+    Under ROS 1 these modules lived inside potato_arm_sim, so importing the
+    control maths dragged in a Gazebo package. They import only numpy and
+    yaml, so the ROS 2 port lifted them into a library package that
+    perception, control, learning and evaluation share:
+
+        ROS 1:  from potato_arm_sim import vs_common as V
+        ROS 2:  from visual_servo_core import vs_common as V
+
+    The maths is byte-for-byte the ROS 1 maths; only import lines changed.
+    See docs/migration/ROS2_PORT.md M-05.
+
+    NOT ENTIRELY ROS-FREE ANY MORE, and the description says so rather than
+    leaving the claim to go stale: joint_spec resolves the joint vocabulary
+    from a LIVE controller, and node_runtime owns how every node in the
+    workspace starts and stops. Both need rclpy. The maths modules
+    (vs_common, blob_*, bucket_geom) still import only numpy and yaml, which
+    is the property that actually matters -- they are unit-testable without a
+    ROS graph.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <!-- rclpy WAS ALREADY USED AND NOT DECLARED. joint_spec.resolve() takes a
+       live node and spins it, and node_runtime owns every node's start/stop
+       (see its header for the SIGINT crash it removes), so the package is no
+       longer ROS-free and says so above. It worked undeclared only because
+       every consumer happened to depend on rclpy itself. -->
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>potato_arm_kinematics</exec_depend>
+  <!-- config/gemini305.yaml: the camera housing and baseline (D-55) -->
+  <exec_depend>potato_arm_description</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,475 @@
+<?xml version="1.0"?>
+<!--
+  GREENHOUSE HARVEST WORLD, Gazebo Fortress (gz-sim 6).
+
+  GENERATED FROM worlds/harvest_bench.world. Physics, systems, the sun, the
+  workspace light and the crate are IDENTICAL to that file and are meant to
+  stay that way. Read harvest_bench.world's header and ibvs_bench.world's;
+  neither is repeated here.
+
+  THE PLANT IS NO LONGER IDENTICAL, AND THAT IS THE ONE DELIBERATE DIFFERENCE.
+  ===========================================================================
+  This world grows `model://tomato_plant_aoc` where harvest_bench.world grows
+  `model://single_plant`. The body is a real modelled tomato plant (COLLADA,
+  vendored from aoc_tomato_farm) instead of 73 instanced leaflet.obj cards; the
+  FRUIT and their compliant pedicels are single_plant's, copied verbatim. See
+  docs/ua_ibvs/DESIGN_DECISIONS.md D-41 and models/tomato_plant_aoc/SOURCE.txt.
+
+  SO THE TWO BIO WORLDS ARE NO LONGER A CONTROLLED PAIR FOR ANYTHING VISUAL.
+  A detection or occlusion number measured here is NOT comparable with one
+  measured on harvest_bench.world - the canopy is a different shape, a
+  different density and a different texture. Task geometry IS still comparable:
+  the root pose, the anchor ids, their offsets, radii and ripeness are
+  unchanged, and the arm, crate and camera have not moved.
+
+  THE WORLD IS STILL NAMED `ibvs_bench`. Same reason as the other two:
+  config/gz_bridge.yaml keys every wrench, clear and pose topic on the world
+  NAME, and gz_services builds its service paths the same way. The FILE name
+  says what the world contains; the WORLD name is an interface.
+
+  WHY THIS IS A NEW FILE AND NOT AN EDIT
+  ======================================
+  harvest_bench.world is what re-running a stored bio baseline needs. Editing
+  it would silently re-scope every result recorded against it.
+
+  EVERYTHING IS INLINE. NOTHING COMES FROM FUEL.
+  =============================================
+  the development notes records that gz-fuel does not inherit the shell's SOCKS5 proxy,
+  which is why the bench world declares its ground plane and sun inline instead
+  of fetching model:// from Fuel. The same constraint applies here, so the
+  structure is inline primitives: boxes and cylinders, no meshes, no textures,
+  no external URIs.
+
+  WALLS AND ROOF ARE VISUAL-ONLY, AND THE ARM DEMONSTRABLY CANNOT REACH THEM
+  =========================================================================
+  Collision geometry on a structure the arm never touches is pure cost: DART
+  broad-phases every collider on every one of 500 steps a second at
+  max_step_size 0.002.
+
+  MEASURED, not asserted. potato_arm_kinematics/arm_kin.py gives the maximum
+  horizontal reach from base_link as
+      R0 + L1 + L2 + GRIPPER_LEN = 0.0098 + 0.1005 + 0.1262 + 0.1654
+                                 = 0.4019 m
+  base_link sits at world (0, 0, 1.00) on the bio scene (scene_geometry.py:
+  base_z_world = 1.00). The nearest structure below is a wall at |y| = 1.60 m,
+  which is 4.0x the arm's fully extended reach; the ridge is at z = 3.20 m,
+  2.2 m above a base_link that cannot raise its jaw more than 0.40 m. The arm
+  cannot contact any of it in any joint configuration.
+
+  The FLOOR is the exception and it keeps its collision: the existing
+  ground_plane already had one, dropped fruit land on it, and removing that
+  would let a missed pick fall for ever.
+
+  LIGHTING
+  ========
+  Glasshouse light is diffuse: the roof scatters direct sun, so a crop sees a
+  high-ambient, low-contrast field rather than a hard shadow. Modelled as
+
+    * the SAME directional `sun`, unchanged, so the two worlds still share one
+      primary source and a comparison against the bio bench stays honest;
+    * a raised <scene><ambient> (0.45 -> 0.58), which is what diffusion
+      actually does to a rendered scene and costs nothing per frame;
+    * one added overhead diffuse light, `glasshouse_diffuse`, spanning the bay.
+
+  `workspace_light` IS KEPT, unchanged, at the same pose and colour. It is what
+  sim_params.yaml's illumination schedule addresses by name
+  (illumination.light_name), so removing or renaming it would leave the
+  disturbance with nothing to act on.
+
+  GEOMETRY IS TAKEN FROM THE PLANT, NOT INVENTED
+  ==============================================
+  models/single_plant already carries a lumped `greenhouse_structure`: a
+  3.0 x 3.6 m floor slab, a growing gutter at z = 0.47, two heating/rail pipes
+  at y = +/-0.275 and z = 0.14, and a high wire at z = 4.0. That is Dutch
+  high-wire production practice, which is what
+  tomato_plantation_description/config/tomato_biophysics.yaml says the plant
+  was parameterised for. This structure is built to match it rather than to a
+  new set of numbers: the bay is 3.2 m across to clear the 3.0 m slab, the
+  span runs 3.6 m along the gutter, and the eaves clear the 4.0 m wire.
+
+  BASE_Z_WORLD AND FRUIT HEIGHT ARE UNTOUCHED. Nothing here moves the plant,
+  the crate or the arm. scene_geometry.py owns those.
+
+  COST. Nine visuals and one collision are added to a world whose dominant cost
+  is already the camera. MEASURE, do not assume - see the Phase 3 result.
+-->
+<sdf version="1.9">
+  <world name="ibvs_bench">
+
+    <!-- Deterministic physics. See the header: the <ode> block is Classic's
+         record and is inert under Fortress's DART. -->
+    <physics name="fixed_step" type="ode">
+      <max_step_size>0.002</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>500</real_time_update_rate>
+      <ode>
+        <solver>
+          <type>quick</type>
+          <iters>80</iters>
+          <sor>1.3</sor>
+        </solver>
+        <constraints>
+          <cfm>0.0</cfm>
+          <erp>0.2</erp>
+          <contact_max_correcting_vel>100.0</contact_max_correcting_vel>
+          <contact_surface_layer>0.001</contact_surface_layer>
+        </constraints>
+      </ode>
+    </physics>
+
+    <plugin filename="ignition-gazebo-physics-system"
+            name="ignition::gazebo::systems::Physics"/>
+    <!-- spawn / delete / set-pose / APPLY WRENCH services. The last is what
+         replaced libgazebo_ros_force.so for abscission. -->
+    <plugin filename="ignition-gazebo-user-commands-system"
+            name="ignition::gazebo::systems::UserCommands"/>
+    <!-- publishes the scene, the pose graph and /clock -->
+    <plugin filename="ignition-gazebo-scene-broadcaster-system"
+            name="ignition::gazebo::systems::SceneBroadcaster"/>
+    <!-- renders every <sensor>. Without it the camera exists and is silent. -->
+    <plugin filename="ignition-gazebo-sensors-system"
+            name="ignition::gazebo::systems::Sensors">
+      <!-- ogre2 (PBR) is the default and is what every detector threshold in
+           this workspace was tuned against. `ogre` (v1) is measurably faster
+           here - RTF 0.86 vs 0.77, 3.3 Hz vs 2.7 Hz of camera, and 67% vs 59%
+           of frames with a co-stamped depth - but it renders materials and
+           lighting DIFFERENTLY, which moves the HSV gate the detector runs on.
+           That is a change to the measurement apparatus, not a speed knob, so
+           it is not taken silently. See docs/migration/ROS2_PORT.md M-24. -->
+      <render_engine>ogre2</render_engine>
+    </plugin>
+    <!-- FORCE-TORQUE. Serves the wrist load cell on jaw_center_fixed
+         (potato_arm_gazebo.xacro). Without this system the sensor is parsed,
+         accepted and NEVER TICKS: no topic is advertised and nothing warns,
+         which looks exactly like a gripper that never touches anything. -->
+    <plugin filename="ignition-gazebo-forcetorque-system"
+            name="ignition::gazebo::systems::ForceTorque"/>
+
+    <plugin filename="ignition-gazebo-contact-system"
+            name="ignition::gazebo::systems::Contact"/>
+    <!-- THE REPLACEMENT FOR libgazebo_ros_force.so, and it is a close one.
+         ApplyLinkWrench serves /world/<w>/wrench (one update) and
+         /world/<w>/wrench/persistent (re-applied every update until cleared).
+         The persistent topic has exactly the semantics the Classic plugin had
+         and that the development notes records: silence means "keep pushing with the last
+         value", never "stop", so a zero must be sent explicitly.
+         config/gz_bridge.yaml carries it from ROS, so the wind process still
+         publishes at wind.rate_hz with no per-sample service round trip. -->
+    <plugin filename="ignition-gazebo-apply-link-wrench-system"
+            name="ignition::gazebo::systems::ApplyLinkWrench"/>
+
+    <gravity>0 0 -9.81</gravity>
+
+    <scene>
+      <!-- RAISED from the bench world's 0.45. Diffusion through glazing
+           is exactly an increase in the ambient term; it costs nothing
+           per frame, unlike adding light sources. -->
+      <ambient>0.58 0.58 0.56 1</ambient>
+      <background>0.70 0.76 0.80 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <!-- ground plane, inline (see header) -->
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry>
+            <plane><normal>0 0 1</normal><size>20 20</size></plane>
+          </geometry>
+          <!-- WITHOUT THIS A DROPPED FRUIT NEVER STOPS. The plane carried no
+               <surface> at all, so a fruit that fell off the plant slid at
+               CONSTANT velocity for as long as the episode ran: MEASURED
+               5.806 m at 0.247-0.254 m/s over 23 sim s, dead straight, never
+               decelerating. That corrupts every displacement-based metric:
+               grasp_sequencer scores success on `moved > success_move_m`, so a
+               fruit sliding across the floor outscores one carried to the
+               crate. mu mirrors contact.mu_floor in
+               tomato_plantation_description/config/tomato_biophysics.yaml,
+               which carries the source note. -->
+          <surface>
+            <friction>
+              <ode><mu>0.55</mu><mu2>0.55</mu2></ode>
+            </friction>
+          </surface>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane><normal>0 0 1</normal><size>20 20</size></plane>
+          </geometry>
+          <material>
+            <ambient>0.8 0.8 0.8 1</ambient>
+            <diffuse>0.8 0.8 0.8 1</diffuse>
+            <specular>0.8 0.8 0.8 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- sun, inline (see header) -->
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 10 0 0 0</pose>
+      <diffuse>0.8 0.8 0.8 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <attenuation>
+        <range>1000</range>
+        <constant>0.9</constant>
+        <linear>0.01</linear>
+        <quadratic>0.001</quadratic>
+      </attenuation>
+      <direction>-0.5 0.1 -0.9</direction>
+    </light>
+
+    <!-- named light so illumination can be swept. Under Classic this was done
+         through /gazebo/set_light_properties; the Fortress equivalent is the
+         /world/ibvs_bench/light_config service, which disturbance_manager.py
+         calls. -->
+    <light type="point" name="workspace_light">
+      <pose>0.30 0.0 1.30 0 0 0</pose>
+      <diffuse>0.72 0.72 0.70 1</diffuse>
+      <specular>0.15 0.15 0.15 1</specular>
+      <attenuation>
+        <range>12.0</range>
+        <constant>0.35</constant>
+        <linear>0.02</linear>
+        <quadratic>0.002</quadratic>
+      </attenuation>
+      <cast_shadows>true</cast_shadows>
+    </light>
+
+    <!-- THE PLANT. Real mesh body, fruit-stripped; ua_ibvs_sim's fruit_field
+         hangs the crop on its anchors at runtime. See the header.
+
+         MODEL AND ANCHOR TABLE ARE ONE CHOICE, NOT TWO. This world's plant is
+         `tomato_plant_aoc`, which carries trusses t00..t03 only (the scaled
+         mesh crowns at z 1.788 and t04..t07 would hang in clear air), so it
+         MUST be driven by config/fruit_anchors_aoc.yaml. bringup.launch.py
+         derives both from the world FILE NAME - change the include here and
+         the launch file's `_GREENHOUSE` test has to change with it, or
+         fruit_field will hunt for 22 anchor links that do not exist and log
+         them one by one for anchor_timeout_s before spawning a short crop.
+
+         THE POSE IS BAKED INTO THE MODEL, NOT SET HERE, and that is inherited
+         rather than chosen: <include><pose> was measured BROKEN for rendering
+         under Gazebo Classic 11 (physics and the renderer disagreed by
+         ~0.36 m), so the generator baked (0.403, -0.031, 0.038) into the
+         scaffold's own root joint. Fortress does not have that defect, but the
+         anchor tables carry offsets relative to the baked pose - so moving the
+         plant with an <include><pose> here would silently displace every fruit
+         from its anchor. tomato_plant_aoc inherits the SAME baked pose, which
+         is why the crate, the camera framing and the reach shell did not move.
+         Regenerate the model (scripts/make_aoc_plant.py) to move the plant. -->
+    <include>
+      <uri>model://tomato_plant_aoc</uri>
+      <name>tomato_plant_aoc</name>
+    </include>
+
+
+    <!-- ================= GREENHOUSE STRUCTURE, VISUAL ONLY =================
+         See the header for the reach calculation that justifies dropping
+         collision here. Dimensions match the `greenhouse_structure` already
+         lumped into model://single_plant.
+
+         Inline materials only. Fortress does NOT load Ogre .material scripts
+         and renders a <script><uri> near-white with no warning (the development notes),
+         which would move the HSV background tomato_detector is tuned against.
+         Glazing is a pale desaturated blue-grey at high transparency; the
+         frame is galvanised steel grey. Neither enters the detector's red
+         bands (hue 0-12 and 168-179 at saturation >= 110). -->
+    <model name="greenhouse">
+      <static>true</static>
+      <link name="structure">
+
+        <!-- GLAZED SIDE WALLS, at |y| = 1.60 m, 4.0x the arm's 0.4019 m reach.
+             Height 2.20 m to the eaves. -->
+        <visual name="wall_y_pos">
+          <pose>0.5 1.60 1.10 0 0 0</pose>
+          <geometry><box><size>3.6 0.02 2.20</size></box></geometry>
+          <material>
+            <ambient>0.60 0.66 0.70 0.16</ambient>
+            <diffuse>0.74 0.80 0.84 0.16</diffuse>
+            <specular>0.30 0.32 0.34 1</specular>
+          </material>
+          <transparency>0.84</transparency>
+          <cast_shadows>false</cast_shadows>
+        </visual>
+        <visual name="wall_y_neg">
+          <pose>0.5 -1.60 1.10 0 0 0</pose>
+          <geometry><box><size>3.6 0.02 2.20</size></box></geometry>
+          <material>
+            <ambient>0.60 0.66 0.70 0.16</ambient>
+            <diffuse>0.74 0.80 0.84 0.16</diffuse>
+            <specular>0.30 0.32 0.34 1</specular>
+          </material>
+          <transparency>0.84</transparency>
+          <cast_shadows>false</cast_shadows>
+        </visual>
+
+        <!-- GABLE END WALLS, at x = 0.5 +/- 1.80 m. -->
+        <visual name="wall_x_pos">
+          <pose>2.30 0 1.10 0 0 0</pose>
+          <geometry><box><size>0.02 3.2 2.20</size></box></geometry>
+          <material>
+            <ambient>0.60 0.66 0.70 0.16</ambient>
+            <diffuse>0.74 0.80 0.84 0.16</diffuse>
+            <specular>0.30 0.32 0.34 1</specular>
+          </material>
+          <transparency>0.84</transparency>
+          <cast_shadows>false</cast_shadows>
+        </visual>
+        <visual name="wall_x_neg">
+          <pose>-1.30 0 1.10 0 0 0</pose>
+          <geometry><box><size>0.02 3.2 2.20</size></box></geometry>
+          <material>
+            <ambient>0.60 0.66 0.70 0.16</ambient>
+            <diffuse>0.74 0.80 0.84 0.16</diffuse>
+            <specular>0.30 0.32 0.34 1</specular>
+          </material>
+          <transparency>0.84</transparency>
+          <cast_shadows>false</cast_shadows>
+        </visual>
+
+        <!-- PITCHED ROOF. Two slopes meeting at a ridge at z = 3.20 m, which
+             clears the plant's own 4.0 m high wire visual only in the sense
+             that the wire is a marker, not a load path - the ridge is the
+             glazing. 22 deg is the Venlo standard pitch. -->
+        <visual name="roof_y_pos">
+          <pose>0.5 0.80 2.70 -0.384 0 0</pose>
+          <geometry><box><size>3.6 1.74 0.02</size></box></geometry>
+          <material>
+            <ambient>0.62 0.68 0.72 0.14</ambient>
+            <diffuse>0.78 0.84 0.88 0.14</diffuse>
+            <specular>0.35 0.37 0.39 1</specular>
+          </material>
+          <transparency>0.86</transparency>
+          <cast_shadows>false</cast_shadows>
+        </visual>
+        <visual name="roof_y_neg">
+          <pose>0.5 -0.80 2.70 0.384 0 0</pose>
+          <geometry><box><size>3.6 1.74 0.02</size></box></geometry>
+          <material>
+            <ambient>0.62 0.68 0.72 0.14</ambient>
+            <diffuse>0.78 0.84 0.88 0.14</diffuse>
+            <specular>0.35 0.37 0.39 1</specular>
+          </material>
+          <transparency>0.86</transparency>
+          <cast_shadows>false</cast_shadows>
+        </visual>
+
+        <!-- GUTTER BEAMS along the eaves, galvanised steel. -->
+        <visual name="eave_y_pos">
+          <pose>0.5 1.60 2.20 0 1.5708 0</pose>
+          <geometry><cylinder><radius>0.045</radius><length>3.6</length></cylinder></geometry>
+          <material>
+            <ambient>0.28 0.29 0.31 1</ambient>
+            <diffuse>0.55 0.57 0.60 1</diffuse>
+            <specular>0.40 0.40 0.42 1</specular>
+          </material>
+        </visual>
+        <visual name="eave_y_neg">
+          <pose>0.5 -1.60 2.20 0 1.5708 0</pose>
+          <geometry><cylinder><radius>0.045</radius><length>3.6</length></cylinder></geometry>
+          <material>
+            <ambient>0.28 0.29 0.31 1</ambient>
+            <diffuse>0.55 0.57 0.60 1</diffuse>
+            <specular>0.40 0.40 0.42 1</specular>
+          </material>
+        </visual>
+
+        <!-- RIDGE. -->
+        <visual name="ridge">
+          <pose>0.5 0 3.20 0 1.5708 0</pose>
+          <geometry><cylinder><radius>0.035</radius><length>3.6</length></cylinder></geometry>
+          <material>
+            <ambient>0.28 0.29 0.31 1</ambient>
+            <diffuse>0.55 0.57 0.60 1</diffuse>
+            <specular>0.40 0.40 0.42 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- OVERHEAD DIFFUSE LIGHT, the glasshouse term.
+
+         NOT a replacement for `sun` and NOT a replacement for
+         `workspace_light`. `sun` is kept so the two bio worlds share a primary
+         source; `workspace_light` is kept because sim_params.yaml's
+         illumination schedule addresses it BY NAME and would otherwise have
+         nothing to act on.
+
+         Directional rather than a point light: a glasshouse roof scatters over
+         an area far larger than the working volume, so the incident field is
+         effectively parallel and low-contrast. A point source at ridge height
+         would instead put a bright spot over one plant, which is the opposite
+         of what diffusion does. cast_shadows is FALSE for the same reason -
+         the diffuse term is what fills shadows in, so having it cast its own
+         second set would double-count. -->
+    <light type="directional" name="glasshouse_diffuse">
+      <cast_shadows>false</cast_shadows>
+      <pose>0.5 0 3.10 0 0 0</pose>
+      <diffuse>0.38 0.38 0.36 1</diffuse>
+      <specular>0.05 0.05 0.05 1</specular>
+      <attenuation>
+        <range>30</range>
+        <constant>0.85</constant>
+        <linear>0.01</linear>
+        <quadratic>0.0005</quadratic>
+      </attenuation>
+      <direction>0.05 -0.05 -1.0</direction>
+    </light>
+
+    <!-- THE HARVEST CRATE, where picked fruit are placed. Welded into the
+         world rather than spawned, because unlike the fruit it never moves and
+         a spawn is one more thing that can silently not happen before the
+         sequencer asks where to put the first tomato.
+
+         Its pose is the sequencer's `place_jaw_xyz` default expressed in
+         WORLD: base_link sits base_z_world (0.38 m) up the pedestal, so the
+         base-frame drop point (0.1226, -0.2628, 0.020) is world
+         (0.1226, -0.2628, 0.400). The crate's own origin is at the foot of its
+         stand, hence z=0 here. CHANGE ONE AND THE OTHER MUST FOLLOW - a crate
+         that does not sit under the drop point turns every successful pick
+         into a "placed 0.31 m from the drop point" failure. -->
+    <include>
+      <uri>model://crate</uri>
+      <name>crate</name>
+      <pose>0.1226 -0.2628 0 0 0 0</pose>
+    </include>
+
+     <!-- HARVEST BUCKET is now BASE-MOUNTED (attached to arm base_link via URDF).
+          See ua_ibvs_sim/urdf/potato_arm_gazebo.xacro for bucket definition.
+          The bucket_drop frame is at base_link (0.1226, -0.2628, 0.020) per
+          config/bucket_placement.yaml, published by robot_state_publisher. -->
+
+    <gui fullscreen="0">
+      <plugin filename="GzScene3D" name="3D View">
+        <ignition-gui>
+          <title>ibvs_bench</title>
+          <property type="bool" key="showTitleBar">false</property>
+        </ignition-gui>
+        <engine>ogre2</engine>
+        <scene>scene</scene>
+        <ambient_light>0.45 0.45 0.45</ambient_light>
+        <background_color>0.62 0.70 0.78</background_color>
+        <camera_pose>-0.55 -0.85 0.80 0 0.35 0.85</camera_pose>
+      </plugin>
+      <plugin filename="WorldControl" name="World control">
+        <ignition-gui>
+          <property type="bool" key="showTitleBar">false</property>
+        </ignition-gui>
+        <play_pause>true</play_pause>
+        <step>true</step>
+        <start_paused>true</start_paused>
+      </plugin>
+      <plugin filename="WorldStats" name="World stats">
+        <ignition-gui>
+          <property type="bool" key="showTitleBar">false</property>
+        </ignition-gui>
+        <sim_time>true</sim_time>
+        <real_time_factor>true</real_time_factor>
+      </plugin>
+    </gui>
+
+  </world>
+</sdf>

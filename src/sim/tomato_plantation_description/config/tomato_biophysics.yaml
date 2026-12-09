@@ -1,0 +1,926 @@
+# =============================================================================
+#  tomato_biophysics.yaml
+#  Single source of truth for the tomato plantation URDF generator.
+#
+#  UNITS: SI unless the key name says otherwise (_mm, _g, _MPa, _deg).
+#
+#  PROVENANCE / HOW TO USE THESE NUMBERS
+#  ------------------------------------------------------------------
+#  Values are representative mid-range figures drawn from the horticultural
+#  and postharvest-engineering literature on Solanum lycopersicum, plus
+#  Dutch high-wire greenhouse production practice. They are intended as
+#  CALIBRATION STARTING POINTS, not as measured constants for your fruit.
+#
+#  Before publishing results, re-fit at minimum:
+#    * E_MPa            <- quasi-static flat-plate compression, 10 mm/min,
+#                          apparent modulus from the linear region (0-2 mm)
+#    * bioyield_N       <- first inflection (bioyield point) of the same curve
+#    * tan_delta        <- DMA sweep, or fit a Maxwell/Kelvin model to
+#                          a stress-relaxation test
+#    * detach_force_N   <- pull test at the pedicel abscission zone ("knuckle")
+#
+#  Ripeness staging follows the 6-class USDA visual standard
+#  (Green / Breaker / Turning / Pink / Light Red / Red).
+# =============================================================================
+
+meta:
+  schema_version: 2
+  species: "Solanum lycopersicum L."
+  gravity: [0.0, 0.0, -9.80665]
+
+# -----------------------------------------------------------------------------
+# RIPENESS STAGES
+# -----------------------------------------------------------------------------
+# E_MPa      : apparent whole-fruit elastic modulus (flat-plate compression)
+# nu         : apparent Poisson ratio (tissue is near-incompressible, but the
+#              whole fruit vents gas/locular gel, so the effective value is
+#              well below 0.5)
+# rho        : bulk density kg/m^3. Green fruit is denser; ripening softens
+#              cell walls and increases intercellular gas volume.
+# bioyield_N : compressive force at first cell-wall failure (bruise onset)
+# puncture_N : penetration force, 2 mm cylindrical probe, through the skin
+# tan_delta  : loss tangent -> viscous damping ratio zeta ~= tan_delta / 2
+# rgb        : mean surface colour, linear RGB 0-1, for the visual + as a
+#              synthetic-data label for YOLO-style ripeness classifiers
+# -----------------------------------------------------------------------------
+ripeness_stages:
+  green:
+    index: 0
+    E_MPa: 1.90
+    nu: 0.42
+    rho: 1040.0
+    bioyield_N: 52.0
+    puncture_N: 8.5
+    tan_delta: 0.11
+    rgb: [0.31, 0.45, 0.16]
+    days_after_anthesis: 35
+  breaker:
+    index: 1
+    E_MPa: 1.05
+    nu: 0.41
+    rho: 1030.0
+    bioyield_N: 38.0
+    puncture_N: 6.8
+    tan_delta: 0.14
+    rgb: [0.58, 0.60, 0.22]
+    days_after_anthesis: 42
+  turning:
+    index: 2
+    E_MPa: 0.78
+    nu: 0.40
+    rho: 1020.0
+    bioyield_N: 30.0
+    puncture_N: 5.6
+    tan_delta: 0.17
+    rgb: [0.76, 0.50, 0.16]
+    days_after_anthesis: 45
+  pink:
+    index: 3
+    E_MPa: 0.56
+    nu: 0.39
+    rho: 1010.0
+    bioyield_N: 23.0
+    puncture_N: 4.6
+    tan_delta: 0.21
+    rgb: [0.83, 0.36, 0.20]
+    days_after_anthesis: 49
+  light_red:
+    index: 4
+    E_MPa: 0.42
+    nu: 0.38
+    rho: 1000.0
+    bioyield_N: 18.0
+    puncture_N: 3.9
+    tan_delta: 0.25
+    rgb: [0.86, 0.22, 0.14]
+    days_after_anthesis: 53
+  red:
+    index: 5
+    E_MPa: 0.31
+    nu: 0.37
+    rho: 992.0
+    bioyield_N: 14.0
+    puncture_N: 3.2
+    tan_delta: 0.29
+    rgb: [0.80, 0.09, 0.08]
+    days_after_anthesis: 58
+
+# -----------------------------------------------------------------------------
+# TISSUE LAYERS (for FEM export / documentation; not used by the URDF directly)
+# -----------------------------------------------------------------------------
+tissue:
+  cuticle:        {thickness_mm: 0.012, E_MPa: 16.0}
+  epidermis:      {thickness_mm: 0.22,  E_MPa: 9.0}
+  pericarp:       {thickness_mm: 7.0,   E_MPa: 0.45}
+  locular_gel:    {thickness_mm: 0.0,   E_MPa: 0.02}
+  # Skin is ~20-40x stiffer than flesh. This is why a tomato bruises
+  # internally long before the surface visibly breaks -- the reason
+  # bioyield_N matters more than puncture_N for gentle-grasp control.
+
+# -----------------------------------------------------------------------------
+# CONTACT / TRIBOLOGY
+# -----------------------------------------------------------------------------
+contact:
+  mu_steel: 0.36
+  mu_rubber: 0.68
+  mu_silicone: 0.85
+  mu_tomato: 0.42
+  # Fruit skin against a glasshouse floor. Needed because a fruit that falls
+  # off the plant lands on the world's ground plane, and until 2026-09-04 that
+  # plane declared NO <surface><friction> at all in any of the four worlds --
+  # so a dropped fruit slid at CONSTANT velocity indefinitely. MEASURED: one
+  # travelled 5.806 m in a dead straight line at 0.247-0.254 m/s for 23 sim
+  # seconds without decelerating, with its centre at z = 0.0113 m, exactly its
+  # own radius, i.e. resting on the ground and in contact the whole way.
+  # source: TODO-CITE -- no measurement of tomato-on-concrete found. Bracketed
+  # by the cited mu_steel 0.36 and mu_rubber 0.68 and set between them. It
+  # governs only where a DROPPED fruit comes to rest, never a grasp force.
+  mu_floor: 0.55
+  restitution: 0.25            # wet, heavily damped -- barely bounces
+  bruise_pressure_kPa: 55.0    # sustained contact pressure that initiates
+                               # subsurface bruising within a few seconds
+  safe_grip_force_N: 6.0       # 2-pad gripper, ~400 mm^2 total contact area
+
+# -----------------------------------------------------------------------------
+# STEM / PEDUNCLE MECHANICS
+# -----------------------------------------------------------------------------
+# Tomato is a vine, not a self-supporting shrub: the stem cannot carry a
+# loaded truss unaided. Commercial high-wire crops are clipped to a support
+# string every 2-3 internodes. The generator reproduces this with stiff
+# "clip" joints -- omitting them makes the plant collapse in simulation,
+# which is physically correct but useless.
+# -----------------------------------------------------------------------------
+stem:
+  E_MPa: 120.0
+  rho: 870.0
+  diameter_base_mm: 12.5
+  diameter_apex_mm: 8.0
+  internode_length_mm: 75.0
+  internode_length_sd_mm: 12.0
+  damping_ratio: 0.35
+  clip_every_n_internodes: 3
+  clip_stiffness_multiplier: 40.0
+
+peduncle:                      # truss stalk, stem -> rachis
+  diameter_mm: 4.2
+  length_mm: 55.0
+  E_MPa: 150.0
+  rho: 880.0
+  # The truss equivalent of clip_stiffness_multiplier, and needed for exactly
+  # the same reason. Euler-Bernoulli on a 4.2 mm peduncle gives
+  # k = E*pi*d^4/64/L = 0.042 N m/rad, while a six-fruit cocktail truss
+  # (~0.27 kg with a centroid ~0.155 m out) applies ~0.41 N m. The unsupported
+  # truss therefore needs ~9.8 rad of deflection to balance, i.e. it slams
+  # into its 1.6 rad joint limit and the whole truss folds flat against the
+  # stem. MEASURED before this was added: every fruit ended up stacked in a
+  # vertical column at the stem's own x, y - not a scene anything can be
+  # harvested from.
+  #
+  # That collapse is not a modelling error, it is what an UNSUPPORTED truss
+  # genuinely does, which is why commercial high-wire crops do not leave them
+  # unsupported: heavy trusses are carried on plastic truss arches (trostuit
+  # clips) fitted over the peduncle specifically to stop them kinking and to
+  # keep the fruit presented. This multiplier is that hardware, modelled the
+  # same way the stem clips already are - a much stiffer spring, not a rigid
+  # joint, so the truss still yields when the gripper pushes it.
+  #
+  # BE CLEAR ABOUT WHAT THIS NUMBER IS. Unlike E_MPa or detach_force_N it is
+  # NOT a measured tissue property and must not be reported as one. It is a
+  # lumped stand-in for external support hardware, and its value is set by
+  # requiring that the supported truss hold approximately the geometry the
+  # generator designed for it - nothing more.
+  #
+  # Sized, not tuned by eye. The sag is cumulative: rachis joint j carries
+  # every fruit distal to it, so summing torque/k along a six-fruit truss
+  # gives the total droop past the designed arch:
+  #
+  #     multiplier   total extra sag        omega    omega*dt @ 1 ms
+  #         40        0.75 rad (43 deg)     57       0.057
+  #        100        0.30 rad (17 deg)     90       0.090
+  #        200        0.15 rad ( 8.6 deg)  128       0.128
+  #        300        0.10 rad ( 5.7 deg)  157       0.157
+  #
+  # THE omega COLUMN ABOVE DOES NOT REPRODUCE, and the sag column is the only
+  # part of this table to rely on. Measured with
+  # `check_physics.py --max-step-size` on the round cultivar at multiplier 200,
+  # the peduncle joint has TWO frequencies and 128 is neither of them:
+  #
+  #   omega_subtree =    16 rad/s   the loaded truss swinging as one body
+  #   omega_local   = 91012 rad/s   the near-massless gimbal link between
+  #                                 pj1 and pj2, zeta = 1516 (overdamped)
+  #
+  # The subtree figure agrees with the inertia the code itself damps against
+  # (J_truss in _truss, whose derivation is spelled out there); 128 appears to
+  # come from a much smaller lever and predates that correction. The local
+  # figure is far larger than anything quoted here, but it is overdamped and
+  # its spring is emitted with <implicitSpringDamper>, so it does not bind the
+  # timestep either.
+  #
+  # So this multiplier is NOT the joint that sets max_step_size, and never was.
+  # Ask check_physics.py rather than this table; the generated URDF header
+  # carries the answer for the scene it describes.
+  #
+  # That model was checked against the simulator before being trusted: at 40
+  # it predicts 43 deg of extra droop and Gazebo produced ~46. 200 is the
+  # knee - it holds the truss to under 10 deg of extra sag, which keeps the
+  # fruit presented away from the stem where a gripper can reach them, while
+  # omega*dt stays at 0.13 and the joint remains comfortably integrable at the
+  # 1 ms step. Going stiffer buys a couple of degrees and costs stability
+  # margin.
+  #
+  # Set it to 1.0 to recover the bare unsupported vine. It folds flat against
+  # the stem, every fruit ends up stacked in a vertical column at the stem's
+  # own x, y, and nothing can be harvested from it - which is precisely why
+  # the hardware exists in the real crop.
+  support_multiplier: 200.0
+
+pedicel:                       # rachis -> individual fruit
+  E_MPa: 140.0
+  rho: 880.0
+  abscission_zone_fraction: 0.42   # knuckle position along pedicel length
+  # DAMPING RATIO of the pedicel joints (pj1/pj2, abscission_x/y) for the
+  # fruit each one swings. make_aoc_plant.py `pedicel_damping` derives every
+  # damper from it per fruit (c = 2*zeta*sqrt(k_eff*J)); single_plant's own
+  # dampers deliver 0.001-0.03 because they were sized against the stalk.
+  # NO TOMATO MEASUREMENT EXISTS (searched 2026-10-28: tomato pedicel/truss
+  # modal or free-decay damping; Senden et al. 2022, Comput. Electron. Agric.
+  # 196:106860, give truss resonance 3-4 Hz but no damping). ANALOGUES, both
+  # free-vibration measurements on plant organs:
+  #   fruit-rachilla (macaw palm), logarithmic decrement: 0.04-0.08 --
+  #     Villar et al. 2016, Cienc. Rural 47(2) e20160289,
+  #     doi:10.1590/0103-8478cr20160289
+  #   individual wheat shoots: 0.08 -- Sterling, Baker, Berry & Wade 2003,
+  #     Agric. For. Meteorol. 119:149-165, doi:10.1016/S0168-1923(03)00140-0
+  # 0.08 is the value both support (top of the fruit-stem range).
+  # source: ANALOGUE, UNVERIFIED for tomato -- a free-decay test on real
+  # trusses (pluck, log the swing, logarithmic decrement) would settle it.
+  damping_ratio: 0.08
+  # MORPHOLOGICAL MEASUREMENT, not a tuning knob. The abscission zone is an
+  # anatomically distinct band of small, thin-walled cells a few millimetres
+  # across, visible on a tomato pedicel as the swollen "knuckle". It is the
+  # extent of that band, so it is a length you could put callipers on -- unlike
+  # peduncle.support_multiplier, which is a lumped stand-in for hardware and
+  # says so.
+  #
+  # WHY IT HAS TO BE HERE. The knuckle joint's bending stiffness is
+  # Euler-Bernoulli, k = E*I/L, so L decides it. Before this key existed the
+  # generator used the WHOLE pedicel length as the beam length and then
+  # multiplied by an arbitrary 0.35 "the knuckle is deliberately weak" factor.
+  # That made the knuckle 0.0106 Nm/rad on the round cultivar, whose spring
+  # can develop at most 0.0106 * 1.2 = 0.0128 Nm at its joint limit, against a
+  # detach_bending_moment_Nm of 0.14 -- an 11x shortfall. The fruit could not
+  # be detached at any joint angle the model permits. Using the zone's own
+  # extent instead gives 0.289 Nm/rad and puts detachment at 0.49 rad, well
+  # inside the +/-1.2 rad limit.
+  #
+  # source: TODO-CITE  (typical reported extent is 2-6 mm; 4.0 is mid-range)
+  abscission_zone_length_mm: 4.0
+  # HOW FAR THE FRUIT/CALYX IS SEATED INTO THE PEDICEL TIP, as a fraction of
+  # the fruit's own polar semi-axis `c`. ONE NUMBER for two things that used
+  # to be independently chosen: the fruit body's own placement (was 0.92, in
+  # generate_plantation.py's `_fruit_on_rachis`) and the calyx's position on
+  # the fruit (was 0.86, in `_calyx`). Nobody had ever required those to
+  # agree, so the calyx -- the actual anatomical attachment feature, not the
+  # fruit's bulk -- sat 0.06*c (1.4-1.8 mm on this cultivar) short of the
+  # pedicel's true end. Below the task's own 1 mm tolerance is not a
+  # coincidence to preserve; it is exactly the kind of two-independent-copies
+  # defect this file's own convention exists to prevent (see D-43, D-46). One
+  # value, used for both, makes the calyx meet the tip by construction rather
+  # than by how close two guesses happened to land. See D-51.
+  fruit_pole_embed_frac: 0.92
+  # POISSON'S RATIO of the pedicel tissue, for its TORSIONAL stiffness only
+  # (readiness T3.5, user decision 2026-10-30): G = E / (2 (1 + nu)), J = 2 I,
+  # so the twist stiffness of the whole pedicel (span + zone, in series) is
+  #   k_t = G J / (Lp + Lz) = E I / ((1 + nu) (Lp + Lz))
+  # (scripts/derive_pedicel_meta.py). Used only by the optional pedicel twist
+  # joint (pedicel_twist:=true); bending is unaffected. NO TOMATO PEDICEL
+  # MEASUREMENT FOUND. Plant tissues are usually quoted between ~0.2 and ~0.5;
+  # 0.35 is the middle of that span, not a measurement.
+  # source: TODO-CITE  [VERIFY] -- swept in the T4.5 sensitivity study
+  poisson_ratio: 0.35
+  # Detachment at the abscission zone is a bending/twisting failure, not a
+  # pure pull. Commercial TOV harvest twists; cherry harvest snaps in bending.
+  #
+  # THESE TWO MOMENTS ARE A SINGLE-CULTIVAR MEASUREMENT, NOT A CONSTANT.
+  # They were measured on ONE pedicel -- the round cultivar's, 3.6 mm -- and
+  # the generator does NOT apply them unchanged to the other nine. It cannot:
+  # a moment is a force times a lever, so it carries the geometry of the
+  # specimen it was measured on. Pedicel diameter spans 1.9 mm (grape) to
+  # 4.6 mm (beefsteak), and applying 0.14 Nm to a grape pedicel implies a
+  # bending stress of 178 MPa against the round cultivar's 31 MPa -- a failure
+  # stress that varies 6x across one species, which is not a material property.
+  #
+  # WHAT IS TRANSFERABLE IS THE STRESS. Tissue fails at a stress. So the
+  # generator recovers the failure stress from the measurement,
+  #
+  #     sigma = M_ref / (pi * d_ref^3 / 32)            = 30.6 MPa
+  #
+  # and re-applies it through each cultivar's own section modulus,
+  #
+  #     M(cultivar) = sigma * pi * d^3 / 32
+  #
+  # The round cultivar therefore still detaches at exactly the 0.14 Nm that
+  # was measured -- it is the calibration point and reproduces by construction.
+  # The other nine are now predictions FROM that measurement rather than
+  # unwarranted re-uses OF it.
+  #
+  # This also makes the knuckle reachable everywhere. The detach angle reduces
+  # to theta = 2*sigma*L_zone/(E*d), i.e. it depends only on the zone's failure
+  # strain and its aspect ratio, so it stays in a narrow band (0.38-0.92 rad)
+  # instead of running to 6.25 rad on grape. MEASURED before this change: 5 of
+  # 10 cultivars -- cherry, grape, cocktail, campari, pear -- could not develop
+  # 0.14 Nm at ANY angle their joint limit allows, so their fruit was
+  # undetachable by construction and the bench scene (cocktail) could not be
+  # harvested at all. See D-29 and check_physics.py's ABSCISSION REACHABILITY.
+  #
+  # Re-measure per cultivar and this derivation becomes unnecessary: set
+  # detach_moment_ref_cultivar to null and add a per-cultivar
+  # detach_bending_moment_Nm to the cultivar table instead.
+  # source: UNVERIFIED -- single uncited measurement (no reference, specimen
+  # count or protocol recorded). Kept by user decision 2026-10-26 until real
+  # knuckle measurements exist (docs/fruit_layer/knuckle_break_protocol.md).
+  detach_bending_moment_Nm: 0.14
+  detach_twist_moment_Nm: 0.09
+  # The cultivar whose pedicel the two moments above were measured on. This is
+  # provenance, not a tuning knob: it names the specimen, and changing it
+  # re-bases every other cultivar's derived moment onto a different one.
+  detach_moment_ref_cultivar: round
+
+leaf:
+  compound_length_mm: 450.0
+  compound_width_mm: 260.0
+  mass_g: 12.0
+  petiole_diameter_mm: 5.0
+  petiole_length_mm: 90.0
+  E_MPa: 45.0
+  damping_ratio: 0.5
+  rgb: [0.19, 0.36, 0.13]
+  # Multiplier on the petiole's Euler-Bernoulli bending stiffness.
+  #
+  # THIS ONE IS A TISSUE MECHANISM, AND THAT IS THE DIFFERENCE FROM
+  # peduncle.support_multiplier. That one is a lumped stand-in for HARDWARE --
+  # plastic truss arches a grower clips on -- and its comment says so at
+  # length. This one is not a stand-in for anything external. A petiole is a
+  # pressurised hydrostat, not the solid cylinder E*pi*d^4/64 assumes: turgor
+  # pre-stresses the tissue and stiffens it in bending, the same reason a
+  # wilting leaf collapses within hours while nothing about its geometry or
+  # its cell-wall modulus has changed. Modelling the turgid petiole as stiffer
+  # than the solid-cylinder value is therefore defensible AS MECHANICS, not
+  # merely as a fitting knob.
+  #
+  # What is NOT measured is the size of the factor. 1.45 is set by requiring
+  # the leaf to hang where a real crop's leaves hang (see below), so treat it
+  # as calibrated-to-observation, not as a measured tissue property, and
+  # re-fit it if you re-fit E_MPa.
+  #
+  # source: TODO-CITE  (turgid:flaccid flexural rigidity is commonly reported
+  #                     in the 1.5-3x range; 1.45 sits just under that band)
+  #
+  # SIZED AGAINST OBSERVED DROOP, and against the NONLINEAR equilibrium. The
+  # moment arm shortens as the leaf droops, so the balance is
+  #
+  #     k * theta = m*g*L_com * cos(theta + droop)
+  #
+  # not theta = M/k. That distinction is not cosmetic here: at multiplier 1.0
+  # the linear form predicts 2.02 rad, past the 1.4 rad joint limit, i.e. "the
+  # leaf rests on its hard stop". Solving the real balance gives 1.16 rad --
+  # inside the limit, held by the spring. MEASURED droop below horizontal,
+  # over the sampled petiole-tilt range:
+  #
+  #     turgor    droop below horizontal      note
+  #      1.00        55 deg                   too flat, and nearly on the stop
+  #      1.45     42-48 deg                   <- matches a real crop
+  #      2.00        36 deg                   too erect
+  #      5.00        11 deg                   a leaf held out like a shelf
+  #
+  # 40-50 deg below horizontal is what a healthy indeterminate tomato canopy
+  # actually does; it is also what decides how much fruit a leaf occludes, so
+  # it feeds straight into layout.fruit_visible_fraction.
+  #
+  # ONLY BITES WHERE LEAF JOINTS ARE REVOLUTE, i.e. --canopy-dof full. Under
+  # 'truss', 'presented' and 'rigid' the leaf joints are fixed and the leaf
+  # sits wherever its origin puts it, so this value changes nothing there --
+  # including in the bench scene.
+  #
+  # AND IN A REAL CANOPY IT IS NOT WHAT DECIDES WHERE A LEAF POINTS. MEASURED
+  # in Gazebo on a settled 8-leaf full-canopy plant, world-frame angle of the
+  # leaf's long axis below horizontal:
+  #
+  #     turgor 1.45 -> mean 36.0 deg, spread 15.4 .. 68.7
+  #     turgor 1.25 -> mean 36.6 deg, spread 15.3 .. 70.5
+  #     turgor 1.10 -> mean 37.2 deg, spread 15.4 .. 73.6
+  #
+  # A 32% change in petiole stiffness moves the canopy mean by 1.2 deg. What
+  # actually sets the spread is the canopy's geometry: the stem tilts under
+  # load, phyllotaxis points each leaf a different way, and the SECOND petiole
+  # joint (_j2, about the petiole axis) turns 3-39 deg, after which gravity no
+  # longer acts purely about _j1 at all. So this multiplier governs the
+  # PETIOLE DEFLECTION -- which is what the 40-50 deg figure above refers to,
+  # and what check_physics.py's LEAF DROOP table verifies for an upright
+  # parent -- not the canopy-averaged angle a camera would measure.
+  turgor_multiplier: 1.45
+  # Thickness used for the per-leaflet COLLISION boxes, in mm. The visual
+  # leaflets are 0.9 mm laminae, which is honest geometry but a poor collision
+  # primitive: a body that thin is easy to step straight through at any
+  # sensible timestep, and its contact normals are ill-conditioned. The
+  # collision boxes therefore share the visuals' outline exactly -- that is
+  # the whole point, so the camera and the planner see the same shape -- but
+  # are inflated in thickness only. Deliberate, and the one place the two
+  # representations differ.
+  collision_thickness_mm: 3.0
+  # CONTACT stiffness of the leaf surface -- a SOLVER parameter, not a tissue
+  # property, and not the same thing as E_MPa above. Gazebo's kp is the
+  # penalty stiffness of the contact constraint: how hard the surface pushes
+  # back per metre of interpenetration.
+  #
+  # Was 2.0e5 N/m, which is absurd on a 10.8 g link. At that stiffness the
+  # leaf resists indentation harder than the 51 mm steel heating rail it hangs
+  # over, and a 0.1 mm penetration develops 20 N -- roughly 190x the leaf's own
+  # weight. Nothing in a greenhouse should be stiffer than the greenhouse, and
+  # a tomato leaf is a 0.9 mm lamina that a gripper pushes aside.
+  #
+  # 3000 N/m gives ~0.035 mm of penetration under the leaf's own 0.106 N
+  # weight and ~3 mm under a 10 N push, which reads as "brushed aside" rather
+  # than "hit a plate". Sized to be soft, not fitted to a measurement, so it
+  # is a tuning constant and is labelled as one.
+  contact_stiffness_N_per_m: 3000.0
+  # Damping is kept proportional to the stiffness it accompanies: the old pair
+  # was (2.0e5, 20.0), so scaling both by the same factor preserves the contact
+  # damping ratio rather than silently making the leaf bouncy.
+  contact_damping_N_s_per_m: 0.3
+
+# -----------------------------------------------------------------------------
+# CULTIVAR TABLE  --  "all kinds of tomato"
+# -----------------------------------------------------------------------------
+# shape          : sphere | oblate | ellipsoid | pear | ribbed
+# d_eq_mm        : equatorial diameter
+# polar_ratio    : polar axis / equatorial axis  (<1 oblate, >1 elongated)
+# mass_g         : mean fresh mass at Red stage
+# locules        : carpel count -- drives the ribbing/lobing of the visual
+# fruits_per_truss  : mean fruit set per inflorescence
+# trusses_per_plant : trusses carried SIMULTANEOUSLY. High-wire plants are
+#                     lowered and stripped as lower trusses are picked, so
+#                     this is NOT the season total (which is 2-4x higher).
+# habit          : indeterminate (sympodial, continuous) | determinate (terminal)
+# leaves_to_first_truss, leaves_between_trusses
+# -----------------------------------------------------------------------------
+cultivars:
+
+  cherry:
+    common_name: "Cherry"
+    botanical: "S. lycopersicum var. cerasiforme"
+    shape: sphere
+    d_eq_mm: 28.0
+    d_eq_sd_mm: 2.5
+    polar_ratio: 1.00
+    mass_g: 12.0
+    locules: 2
+    fruits_per_truss: 16
+    trusses_per_plant: 8
+    habit: indeterminate
+    leaves_to_first_truss: 8
+    leaves_between_trusses: 3
+    pedicel_length_mm: 22.0
+    pedicel_diameter_mm: 2.0
+    rachis_length_mm: 240.0
+    detach_force_N: 6.0
+    E_scale: 1.25              # cherries are firmer than large-fruited types
+    plant_height_m: 3.2
+
+  grape:
+    common_name: "Grape"
+    botanical: "S. lycopersicum"
+    shape: ellipsoid
+    d_eq_mm: 22.0
+    d_eq_sd_mm: 1.8
+    polar_ratio: 1.45
+    mass_g: 9.0
+    locules: 2
+    fruits_per_truss: 14
+    trusses_per_plant: 8
+    habit: indeterminate
+    leaves_to_first_truss: 8
+    leaves_between_trusses: 3
+    pedicel_length_mm: 20.0
+    pedicel_diameter_mm: 1.9
+    rachis_length_mm: 220.0
+    detach_force_N: 5.5
+    E_scale: 1.30
+    plant_height_m: 3.0
+
+  # =========================================================================
+  # THE BENCHMARK CULTIVAR. Everything else in `cultivars` is reference data.
+  #
+  # Chosen because the project is grounded in Sri Lankan protected-culture
+  # production and this is a DoA/HORDI-released, INDETERMINATE table cultivar
+  # with a published fruit weight. Habit is the discriminator: a high-wire
+  # indeterminate scene cannot be populated with determinate bush cultivars
+  # (T245, Ravi, Tharindu, Rajitha, Rashmi, KC 1, KWR are all bush). HORDI
+  # Hybrid 03 is also indeterminate but DoA publishes no fruit weight, so it
+  # cannot anchor the chain. See DESIGN_DECISIONS.md D-43.
+  #
+  # ONLY TWO FIELDS ARE SOURCED. The rest are marked and must not be reported
+  # as measurements of this cultivar.
+  bathiya:
+    common_name: "Bathiya (F1)"
+    botanical: "S. lycopersicum"
+    # source: Department of Agriculture Sri Lanka, HORDI released varieties,
+    #   https://doa.gov.lk/hordi-variety1-tomato/ (released 2008, 61 t/ha)
+    mass_g: 85.0                 # SOURCED
+    habit: indeterminate         # SOURCED
+    # DERIVED from mass_g at rho = 0.99 g/cm3 (tomato fruit just about floats).
+    # THIS IS AN EQUIVALENT-SPHERE DIAMETER, NOT A MEASURED TRANSVERSE ONE.
+    # Tomato fruit are oblate, so a real 85 g Bathiya measured across the
+    # equator EXCEEDS 54.7 mm - at polar_ratio 0.89 the equator is 56.9 mm,
+    # which is the figure the gripper actually has to clear.
+    d_eq_mm: 54.7                # DERIVED, not measured
+    shape: oblate                # ASSUMPTION: DoA gives no shape for Bathiya
+    polar_ratio: 0.89            # ASSUMPTION: typical table-tomato oblateness
+    d_eq_sd_mm: 3.8              # ASSUMPTION: 7% of d_eq, the ratio the other
+                                 #   entries in this table use
+    locules: 3                   # ASSUMPTION, interpolated on mass
+    # THE DOMINANT UNSOURCED PARAMETER IN THE WHOLE CHAIN. Bending stiffness
+    # goes as d^4, so this 3.0-3.3 mm span is roughly a 1.5x spread in k and it
+    # must be carried through the derivation as an INTERVAL, not collapsed to
+    # the nominal. What would close it: a caliper on a real Bathiya pedicel at
+    # the abscission zone. A bench task, not a literature task.
+    # source: ASSUMPTION, interpolated at 85 g between the sourced endpoints
+    #   already in this table (1.9 mm grape @ 9 g, 4.6 mm beefsteak @ 380 g).
+    pedicel_diameter_mm: 3.15    # ASSUMPTION - nominal of the interval below
+    pedicel_diameter_mm_range: [3.0, 3.3]
+    pedicel_length_mm: 33.0      # ASSUMPTION, same basis
+    pedicel_length_mm_range: [32.0, 34.0]
+    # NOT interpolated - MEASURED. Interpolating this table on mass (cherry 16
+    # @ 12 g, cocktail 10 @ 35 g, plum 7 @ 70 g, truss_tov 5 @ 105 g) suggests
+    # 5-6 at 85 g, and that is WRONG: it produces overlapping fruit. Dry-run
+    # regeneration at seed 17, ramp 0.4, measuring centre separation against
+    # r1+r2 through the scaffold's own joint chain:
+    #
+    #   cap 5 -> 28 anchors, tightest gap -15.0 mm, 7 interpenetrating pairs
+    #   cap 4 -> 23 anchors, tightest gap  -0.8 mm, 1 pair (inside the 3.8 mm
+    #            sampling SD, so seed-dependent - not a safe margin)
+    #   cap 3 -> 16 anchors, tightest gap +19.7 mm, 0 pairs   <-- installed
+    #
+    # Fruit-per-truss is bounded by fruit DIAMETER, not by yield. The shipped
+    # cocktail plant cleared by only +0.5 mm on its tightest pair, so the
+    # previous configuration was already at the edge and any increase in fruit
+    # size overruns it. Interpenetration is not contact - the solver fights it
+    # every step. Re-measure this if the cultivar, seed or ramp changes.
+    fruits_per_truss: 3          # MEASURED bound, not interpolated
+    trusses_per_plant: 8         # ASSUMPTION, as the other indeterminate entries
+    leaves_to_first_truss: 8     # ASSUMPTION, as the other indeterminate entries
+    leaves_between_trusses: 3    # ASSUMPTION, as the other indeterminate entries
+    rachis_length_mm: 210.0      # ASSUMPTION, interpolated on mass
+    # detach_force_N IS DELIBERATELY ABSENT. It was an ASSUMPTION (14.0 N,
+    # interpolated on mass) and the derivation contradicted it by 6.3x: the
+    # failure-stress transfer gives Mb = 0.0938 N m for this section, which over
+    # the 42.09 mm knuckle-to-fruit lever is 2.23 N. Two independently
+    # maintained numbers for one physical fact is the defect this pass exists to
+    # remove, so the field is dropped and everything derives from Mb. Other
+    # cultivars still carry it as reference data; the generator no longer reads
+    # it. See D-43.
+    E_scale: 1.05                # ASSUMPTION, interpolated on mass
+    plant_height_m: 3.4          # ASSUMPTION, as the other indeterminate entries
+
+  cocktail:
+    # RETIRED AS THE BENCHMARK 2026-09-08, superseded by `bathiya`. KEPT so
+    # results recorded against it stay interpretable. Not a Sri Lankan
+    # cultivar; it was a generic reference entry.
+    common_name: "Cocktail"
+    botanical: "S. lycopersicum"
+    shape: sphere
+    d_eq_mm: 40.0
+    d_eq_sd_mm: 3.0
+    polar_ratio: 0.96
+    mass_g: 35.0
+    locules: 3
+    fruits_per_truss: 10
+    trusses_per_plant: 8
+    habit: indeterminate
+    leaves_to_first_truss: 8
+    leaves_between_trusses: 3
+    pedicel_length_mm: 28.0
+    pedicel_diameter_mm: 2.6
+    rachis_length_mm: 230.0
+    detach_force_N: 9.0
+    E_scale: 1.12
+    plant_height_m: 3.4
+
+  campari:
+    common_name: "Campari"
+    botanical: "S. lycopersicum"
+    shape: oblate
+    d_eq_mm: 45.0
+    d_eq_sd_mm: 3.2
+    polar_ratio: 0.90
+    mass_g: 50.0
+    locules: 3
+    fruits_per_truss: 8
+    trusses_per_plant: 7
+    habit: indeterminate
+    leaves_to_first_truss: 8
+    leaves_between_trusses: 3
+    pedicel_length_mm: 30.0
+    pedicel_diameter_mm: 2.9
+    rachis_length_mm: 220.0
+    detach_force_N: 11.0
+    E_scale: 1.08
+    plant_height_m: 3.4
+
+  plum:
+    common_name: "Plum / Roma"
+    botanical: "S. lycopersicum 'San Marzano' type"
+    shape: ellipsoid
+    d_eq_mm: 42.0
+    d_eq_sd_mm: 3.5
+    polar_ratio: 1.62
+    mass_g: 70.0
+    locules: 2
+    fruits_per_truss: 7
+    trusses_per_plant: 5
+    habit: determinate
+    leaves_to_first_truss: 6
+    leaves_between_trusses: 2
+    pedicel_length_mm: 32.0
+    pedicel_diameter_mm: 3.2
+    rachis_length_mm: 190.0
+    detach_force_N: 13.0
+    E_scale: 1.18              # thick pericarp, low locular gel -> processing type
+    plant_height_m: 1.1
+
+  round:
+    common_name: "Round / Salad"
+    botanical: "S. lycopersicum"
+    shape: oblate
+    d_eq_mm: 65.0
+    d_eq_sd_mm: 4.5
+    polar_ratio: 0.89
+    mass_g: 130.0
+    locules: 4
+    fruits_per_truss: 6
+    trusses_per_plant: 7
+    habit: indeterminate
+    leaves_to_first_truss: 9
+    leaves_between_trusses: 3
+    pedicel_length_mm: 38.0
+    pedicel_diameter_mm: 3.6
+    rachis_length_mm: 200.0
+    detach_force_N: 15.0
+    E_scale: 1.00
+    plant_height_m: 3.6
+
+  truss_tov:
+    common_name: "Truss / Vine (TOV)"
+    botanical: "S. lycopersicum 'Clarance' type"
+    shape: oblate
+    d_eq_mm: 60.0
+    d_eq_sd_mm: 3.8
+    polar_ratio: 0.90
+    mass_g: 105.0
+    locules: 4
+    fruits_per_truss: 6
+    trusses_per_plant: 7
+    habit: indeterminate
+    leaves_to_first_truss: 9
+    leaves_between_trusses: 3
+    pedicel_length_mm: 36.0
+    pedicel_diameter_mm: 3.5
+    rachis_length_mm: 210.0
+    detach_force_N: 16.0       # harvested ON the vine -- peduncle is cut instead
+    E_scale: 1.05
+    plant_height_m: 3.6
+
+  beefsteak:
+    common_name: "Beefsteak"
+    botanical: "S. lycopersicum 'Merlice' type"
+    shape: oblate
+    d_eq_mm: 98.0
+    d_eq_sd_mm: 7.0
+    polar_ratio: 0.80
+    mass_g: 380.0
+    locules: 7
+    fruits_per_truss: 4
+    trusses_per_plant: 6
+    habit: indeterminate
+    leaves_to_first_truss: 9
+    leaves_between_trusses: 3
+    pedicel_length_mm: 45.0
+    pedicel_diameter_mm: 4.6
+    rachis_length_mm: 180.0
+    detach_force_N: 22.0
+    E_scale: 0.88              # large-fruited types are the softest
+    plant_height_m: 3.8
+
+  pear:
+    common_name: "Pear / Teardrop"
+    botanical: "S. lycopersicum 'Yellow Pear' type"
+    shape: pear
+    d_eq_mm: 26.0
+    d_eq_sd_mm: 2.2
+    polar_ratio: 1.46
+    mass_g: 14.0
+    locules: 2
+    fruits_per_truss: 12
+    trusses_per_plant: 8
+    habit: indeterminate
+    leaves_to_first_truss: 8
+    leaves_between_trusses: 3
+    pedicel_length_mm: 24.0
+    pedicel_diameter_mm: 2.1
+    rachis_length_mm: 230.0
+    detach_force_N: 6.5
+    E_scale: 1.20
+    plant_height_m: 3.0
+
+  heirloom_ribbed:
+    common_name: "Heirloom ribbed (Costoluto)"
+    botanical: "S. lycopersicum 'Costoluto Genovese' type"
+    shape: ribbed
+    d_eq_mm: 85.0
+    d_eq_sd_mm: 8.5            # heirlooms are highly irregular
+    polar_ratio: 0.70
+    mass_g: 250.0
+    locules: 9
+    fruits_per_truss: 4
+    trusses_per_plant: 5
+    habit: indeterminate
+    leaves_to_first_truss: 9
+    leaves_between_trusses: 3
+    pedicel_length_mm: 42.0
+    pedicel_diameter_mm: 4.4
+    rachis_length_mm: 175.0
+    detach_force_N: 19.0
+    E_scale: 0.82
+    plant_height_m: 3.5
+    rib_depth_fraction: 0.10   # drives the lobed visual
+
+# -----------------------------------------------------------------------------
+# CANOPY / GREENHOUSE LAYOUT  (Dutch high-wire practice)
+# -----------------------------------------------------------------------------
+layout:
+  row_pitch_m: 1.60            # centre-to-centre between paired-row gutters
+  in_row_plant_spacing_m: 0.42
+  stems_per_plant: 2
+  target_stem_density_per_m2: 2.9
+  slab_height_m: 0.50          # rockwool slab on hanging gutter
+  slab_size_m: [1.00, 0.20, 0.075]
+  path_width_m: 0.90
+  heating_rail_height_m: 0.14
+  heating_rail_spacing_m: 0.55
+  heating_rail_diameter_m: 0.051
+  support_wire_height_m: 4.00
+  # Phyllotaxis: tomato is usually reported as a 2/5 spiral (144 deg).
+  # 137.5 deg (the Fibonacci/golden angle) is the common modelling default
+  # and is what the generator uses unless overridden.
+  phyllotaxy_deg: 137.5
+  # Angle of the peduncle below horizontal where it leaves the stem, and the
+  # extra droop each rachis segment adds beyond it.
+  #
+  # These belong with peduncle.support_multiplier and only make sense read
+  # together. 42 deg with 0.12 rad/segment is the UNSUPPORTED truss: by the
+  # sixth fruit the cumulative pitch is 42 + 6*6.9 = 83 deg, i.e. hanging
+  # within 7 deg of straight down. MEASURED with those values: the whole truss
+  # projected just 32 mm horizontally from the stem while dropping 258 mm, so
+  # every fruit hung in a near-vertical column tight against the stem. Nothing
+  # is wrong with that as botany - it is what an unsupported loaded truss does
+  # - but it leaves no room to get a gripper in front of a fruit without
+  # putting the stem in the jaw, which on a 0.392 m arm makes the crop
+  # unharvestable.
+  #
+  # A truss arch is not just a stiffener, it physically carries the truss
+  # closer to horizontal - that is the whole point of the hardware. So with
+  # support_multiplier engaged, the geometry has to be held up to match:
+  # 30 deg with 0.09 rad/segment gives ~180 mm of horizontal projection, which
+  # presents the fruit clear of the stem the way a supported crop does.
+  #
+  # Set these back to 42.0 / 0.12 together with support_multiplier 1.0 to
+  # recover the unsupported vine.
+  truss_droop_deg: 30.0
+  rachis_pitch_rad: 0.09       # per-segment droop added along the rachis
+  fruit_visible_fraction: 0.62 # fraction of fruit not occluded by leaves --
+                               # useful as a sanity check for perception work
+
+# =============================================================================
+# FRUIT HANDLING (fruit-layer work, branch feat/fruit-layer)
+# =============================================================================
+# Grasp-safety, friction, colour and shape data for the procedural fruit
+# generator, the damage monitor, the grasp-force controller and the ripeness
+# classifier. Every number carries one of three provenance labels:
+#   source: <citation>   read off the cited paper's own table or text
+#   DERIVED              computed at run time from other keys in this file;
+#                        the formula is stated, the result is NOT stored here
+#   UNVERIFIED           a prior that no accessible peer-reviewed source
+#                        confirmed; reported as such in every result
+# Nothing below restates a value that already lives elsewhere in this file:
+# stiffness (ripeness_stages.*.E_MPa, nu), density (rho), bioyield and
+# variety size/mass (cultivars.*) are READ from their existing keys.
+fruit_handling:
+  schema_version: 1
+
+  sources:
+    lopez_camelo_2004: >-
+      Lopez Camelo A.F., Gomez P.A. (2004). Comparison of color indexes for
+      tomato ripening. Horticultura Brasileira 22(3):534-537.
+      doi:10.1590/S0102-05362004000300006. Table 1: 175 fruit, 11 cultivars,
+      Minolta CR-300 chroma meter.
+    saad_2016: >-
+      Saad A., Ibrahim A., El-Bialee N. (2016). Internal quality assessment of
+      tomato fruits using image color analysis. Agric Eng Int: CIGR Journal
+      18(1):339-352. Table 2, colorimeter rows.
+    ince_2016: >-
+      Ince A., Cevik M.Y., Vursavus K.K. (2016). Effects of maturity stages on
+      textural mechanical properties of tomato. Int J Agric & Biol Eng
+      9(6):200-206. doi:10.3965/j.ijabe.20160906.1999. Table 1.
+    zhou_2022: >-
+      Zhou K.H., Xia L.R., Liu J., Qian M.Y., Pi J. (2022). Design of a
+      flexible end-effector based on characteristics of tomatoes. Int J Agric
+      & Biol Eng 15(2):13-24. doi:10.25165/j.ijabe.20221502.6672.
+
+  # USDA visual stage definitions: fraction of surface showing red(ish)
+  # colour. source: lopez_camelo_2004 (text), ince_2016 (Table 1).
+  usda_red_fraction:
+    green:     [0.00, 0.00]
+    breaker:   [0.00, 0.10]
+    turning:   [0.10, 0.30]
+    pink:      [0.30, 0.60]
+    light_red: [0.60, 0.90]
+    red:       [0.90, 1.00]
+
+  # CIELAB surface colour per stage. Rendered colours and the classifier's
+  # centroids are DERIVED from these (a* = C cos h, b* = C sin h, L* from
+  # saad_2016's colorimeter min/max midpoint, then CIELAB -> sRGB, D65).
+  colour_cielab:
+    hue_deg_mean:            # source: lopez_camelo_2004 Table 1
+      {green: 113.3, breaker: 109.1, turning: 93.2, pink: 78.1, light_red: 64.9, red: 59.3}
+    chroma_mean:             # source: lopez_camelo_2004 Table 1
+      {green: 29.3, breaker: 29.8, turning: 28.9, pink: 31.0, light_red: 33.7, red: 29.9}
+    L_range:                 # source: saad_2016 Table 2, colorimeter (min, max)
+      {green: [71.09, 76.63], breaker: [62.20, 74.48], turning: [55.52, 67.99],
+       pink: [46.95, 57.08], light_red: [31.42, 55.17], red: [37.52, 45.73]}
+    hue_deg_range:           # source: saad_2016 Table 2, colorimeter (min, max)
+      {green: [90.33, 103.24], breaker: [78.37, 93.30], turning: [59.69, 77.19],
+       pink: [48.14, 59.13], light_red: [37.09, 56.38], red: [33.59, 44.12]}
+    a_over_b_bounds:         # source: ince_2016 Table 1, (lower, upper]
+      {green: [-0.59, -0.47], breaker: [-0.47, -0.27], turning: [-0.27, 0.08],
+       pink: [0.08, 0.60], light_red: [0.60, 0.95], red: [0.95, 1.21]}
+    # The two hue sources disagree by up to 13 deg (different cultivars and
+    # instruments). The classifier is fit on lopez_camelo_2004 means and
+    # tested against saad_2016 ranges; the disagreement is reported, not hidden.
+
+  # Static friction, fruit skin against pad material. Per material, dry/wet.
+  friction:
+    silicone_dragon_skin_30:
+      dry: 1.41              # source: zhou_2022 sec. 2.2.2 (10 fruit, pull test)
+      wet: null              # UNVERIFIED: no accessible measurement found
+    rubber:
+      dry: 0.68              # UNVERIFIED here: existing contact.mu_rubber,
+      wet: null              #   attributed in this file only as "cited"
+    rigid_plastic:
+      dry: null              # UNVERIFIED: no accessible measurement found
+      wet: null
+    # Until a wet value is measured, the wet-skin condition uses
+    # wet = dry * wet_factor_prior. The factor is a PRIOR, not data; every
+    # wet-condition result is labelled with it.
+    wet_factor_prior: 0.5    # UNVERIFIED
+    pad_material_sim: rubber # what the simulated pads represent today
+    # MEASURED friction (tilting plane, docs/fruit_layer/FRICTION_PROTOCOL.md).
+    # `ros2 run ua_ibvs_sim fruit_friction_load <csv>` rewrites the block
+    # between the markers. When use_measured is true, a measured
+    # (material, condition) replaces the values above for the fruit the
+    # simulator spawns (per stage) and for the planner (min over stages).
+    # use_measured: false restores the literature values and the prior.
+    use_measured: true
+    # BEGIN measured friction (written by fruit_friction_load; do not edit)
+    measured: {}
+    # END measured friction
+
+  # Damage thresholds. NO accessible peer-reviewed source gives a per-USDA-
+  # stage bruise PRESSURE for tomato, so these are DERIVED from the existing
+  # per-stage bioyield_N and the single existing bruise_pressure_kPa:
+  #   crush force    F_crush(stage)  = ripeness_stages.<stage>.bioyield_N
+  #                                     * cultivars.<cv>.E_scale        DERIVED
+  #   bruise press.  p_bruise(stage) = contact.bruise_pressure_kPa
+  #                                     * bioyield_N(stage)/bioyield_N(red)
+  #                                                                     DERIVED
+  # Both inherit the UNVERIFIED status of their inputs. For scale only:
+  # zhou_2022 Table 4 reports flat-probe (50 mm) RUPTURE forces of 83-142 N
+  # on 131-365 g fruit of unstated ripeness -- a different load case (large
+  # flat contact) and far above the crush force used here, so the derived
+  # thresholds are conservative relative to it.
+  damage:
+    reference_stage: red
+    safety_margin: 0.8       # grip-force ceiling = margin * min(F_crush, F at p_bruise)
+
+  # Shape. polar_ratio per cultivar already exists. Lobes (beefsteak,
+  # heirloom_ribbed) are a radial cosine perturbation r(phi) = r0(1 + A cos(n phi)).
+  shape:
+    lobe_count:     {beefsteak: 6, heirloom_ribbed: 8}       # UNVERIFIED
+    lobe_amplitude: {beefsteak: 0.06, heirloom_ribbed: 0.10}  # UNVERIFIED
+    collision_spheres_per_lobed_fruit: 7  # cost bound; measured with step_cost
+
+  # Variety scope (decision 2026-10-19: option c). A variety is in scope when
+  # its d_eq + 3 sd fits the jaw's clear span, which is DERIVED from the URDF
+  # (GRIPPER_MAX_OPEN - 2 * pad half-thickness). Varieties outside it are
+  # reported as out of scope, never silently dropped.
+  scope:
+    fit_sigma: 3.0

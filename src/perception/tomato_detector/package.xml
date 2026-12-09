@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>tomato_detector</name>
+  <version>0.2.0</version>
+  <description>
+    The SHARED fruit detector for every arm of the ablation: an HSV blob
+    segmenter with size-aware gating, publishing potato_arm_msgs/
+    PotatoDetectionArray plus the intrinsics it actually used.
+
+    Keeping one detector across IBVS, PBVS and the RL residual is the whole
+    point -- if the arms saw different perception, any difference in their
+    behaviour could be blamed on perception rather than on the control law.
+
+    Lifted out of the ROS 1 potato_arm_sim package, which also carried worlds
+    and launch files, so that perception can be run and tested without a
+    simulator. Its 41 tunables moved from dynamic_reconfigure to ROS 2 node
+    parameters (params.py); rqt_reconfigure drives those directly.
+    See docs/migration/ROS2_PORT.md M-08.
+  </description>
+  <maintainer email="lasithdamindu2001new@gmail.com">Mr. Sisaara RA project</maintainer>
+  <license>BSD</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>rcl_interfaces</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>std_srvs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>potato_arm_msgs</exec_depend>
+  <exec_depend>visual_servo_core</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>python3-opencv</exec_depend>
+
+  <test_depend>python3-pytest</test_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

@@ -1,0 +1,55 @@
+# Look-then-move pick, matching REAL_GRASP_RUNBOOK.md's architecture exactly:
+# park -> capture -> locate -> plan -> validate -> execute. Not visual
+# servoing -- the camera is fixed (eye-to-hand) and the arm has no encoders,
+# so there is no feedback signal to servo on; every command is open-loop.
+# Every failure is meant to be caught BEFORE the arm moves.
+
+int32 target_class_id       # -1 = any class in GRASP_CLASSES (config/arm.yaml)
+bool dry_run                # plan + validate, refuse to send anything, like --dry-run
+
+# Where to put the potato down once it is picked. The pick half of this
+# action never needed a target -- the camera supplies it -- but the place
+# half has no such source, so it comes from here or from ~place_xyz.
+#
+# use_place_at false (the default for an unset goal) means "use ~place_xyz
+# from arm.yaml", which is the normal case: the drop box does not move
+# between grasps. Set it true only to override for one goal.
+#
+# skip_place restores the original pick-and-retreat-to-park behaviour, for
+# bench testing the grasp alone without needing a valid drop point.
+geometry_msgs/Point place_at     # table frame, metres, jaw centre at release
+bool use_place_at                # false = use ~place_xyz
+bool skip_place                  # true = pick + lift + retreat to park, no place
+---
+bool success
+string result_message
+geometry_msgs/Point grasped_at   # table frame, metres
+float64 plan_residual_m          # final |jaw - target| after IK, sanity figure
+
+# Where the potato was actually released. placed is false when skip_place
+# was set or the run aborted before the place stage, in which case
+# placed_at is meaningless -- check this flag, not the point.
+geometry_msgs/Point placed_at
+bool placed
+
+# How the potato was presented and how the wrist answered it, degrees.
+#
+# grasp_axis_deg    the potato's long axis, table frame. 0 also means "not
+#                   known" -- read result_message, which says which.
+# wrist_rot_deg     the roll actually commanded. 0 when the orientation was
+#                   never measured, or disagreed across frames.
+# axis_misalign_deg angle between the jaws' closing direction and the
+#                   potato's short axis. 0 = square on. Non-zero means the
+#                   servo's travel could not reach the roll that was wanted,
+#                   and it is the leading suspect when a grasp slips. 90 is
+#                   reported when the orientation was never measured at all:
+#                   the wrist did not move, so the true misalignment could
+#                   be anything, and 90 is the worst case the fit check is
+#                   then required to survive.
+float64 grasp_axis_deg
+float64 wrist_rot_deg
+float64 axis_misalign_deg
+---
+string stage                # "preflight" | "park" | "capture" | "locate" | "plan" | "validate" | "execute" | "place"
+string detail
+float32 progress            # 0..1 within the current stage

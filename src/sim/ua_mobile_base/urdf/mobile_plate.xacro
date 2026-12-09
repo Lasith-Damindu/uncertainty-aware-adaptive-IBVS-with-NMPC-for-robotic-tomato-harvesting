@@ -1,0 +1,361 @@
+<?xml version="1.0"?>
+<!--
+  mobile_plate.xacro - Holonomic moving plate for mobile manipulation
+
+  Kinematic chain:
+    world -> plate_base (fixed link) 
+         -> plate_x (prismatic, X translation)
+         -> plate_y (prismatic, Y translation) 
+         -> plate_yaw (revolute, yaw rotation)
+         -> plate_top (link carrying arm + bucket)
+
+  The arm is mounted on plate_top via a fixed joint with configurable offset.
+  The harvest bucket is also mounted on plate_top beside the arm.
+
+  All parameters have defaults matching config/mobile_plate.yaml. They can be
+  overridden via xacro command-line arguments from the launch file.
+
+  CONTROLLER INTERFACE:
+    The three plate joints expose velocity interfaces. A separate
+    plate_velocity_controller (JointGroupVelocityController) commands them.
+    The arm_velocity_controller and gripper_controller remain unchanged.
+
+  TF TREE:
+    world -> plate_base -> plate_x -> plate_y -> plate_yaw -> plate_top
+    -> (fixed joint) -> arm base_mount -> base_link -> arm chain
+    -> (fixed joint) -> bucket_link
+
+  SENSORS:
+    2D lidar and IMU on plate_top, bridged via ros_gz_bridge.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- =========================================================================
+       PLATE PARAMETERS (defaults match config/mobile_plate.yaml)
+       ========================================================================= -->
+
+  <!-- Plate geometry -->
+  <xacro:arg name="plate_size_x" default="1.0"/>
+  <xacro:arg name="plate_size_y" default="0.8"/>
+  <xacro:arg name="plate_size_z" default="0.05"/>
+  <xacro:arg name="plate_mass" default="25.0"/>
+
+  <!-- Travel limits (prismatic in metres, revolute in radians) -->
+  <xacro:arg name="limit_plate_x_lower" default="-1.5"/>
+  <xacro:arg name="limit_plate_x_upper" default="1.5"/>
+  <xacro:arg name="limit_plate_y_lower" default="-1.0"/>
+  <xacro:arg name="limit_plate_y_upper" default="1.0"/>
+  <xacro:arg name="limit_plate_yaw_lower" default="-3.14159265359"/>
+  <xacro:arg name="limit_plate_yaw_upper" default="3.14159265359"/>
+
+  <!-- Velocity limits -->
+  <xacro:arg name="vel_limit_plate_x" default="0.5"/>
+  <xacro:arg name="vel_limit_plate_y" default="0.5"/>
+  <xacro:arg name="vel_limit_plate_yaw" default="1.0"/>
+
+  <!-- Effort limits -->
+  <xacro:arg name="effort_limit_plate_x" default="100.0"/>
+  <xacro:arg name="effort_limit_plate_y" default="100.0"/>
+  <xacro:arg name="effort_limit_plate_yaw" default="50.0"/>
+
+  <!-- Dynamics (damping/friction) -->
+  <xacro:arg name="damping_plate_x" default="10.0"/>
+  <xacro:arg name="friction_plate_x" default="5.0"/>
+  <xacro:arg name="damping_plate_y" default="10.0"/>
+  <xacro:arg name="friction_plate_y" default="5.0"/>
+  <xacro:arg name="damping_plate_yaw" default="5.0"/>
+  <xacro:arg name="friction_plate_yaw" default="2.0"/>
+
+  <!-- Arm mount pose on plate_top (in plate_top frame) -->
+  <xacro:arg name="arm_mount_xyz" default="-0.2 0.0 0.025"/>
+  <xacro:arg name="arm_mount_rpy" default="0.0 0.0 0.0"/>
+
+  <!-- Bucket mount pose on plate_top -->
+  <xacro:arg name="bucket_mount_xyz" default="0.3 0.0 0.025"/>
+  <xacro:arg name="bucket_mount_rpy" default="0.0 0.0 0.0"/>
+
+  <!-- Bucket geometry (matching harvest_bucket from potato_arm_gazebo.xacro) -->
+  <xacro:arg name="bucket_inner_radius" default="0.089"/>
+  <xacro:arg name="bucket_inner_radius_rim" default="0.114"/>
+  <xacro:arg name="bucket_height" default="0.110"/>
+  <xacro:arg name="bucket_wall_thickness" default="0.006"/>
+  <xacro:arg name="bucket_mass" default="0.5"/>
+
+  <!-- Initial pose (spawn position) -->
+  <xacro:arg name="initial_x" default="0.0"/>
+  <xacro:arg name="initial_y" default="0.0"/>
+  <xacro:arg name="initial_yaw" default="0.0"/>
+
+  <!-- Visual colour -->
+  <xacro:arg name="plate_visual_colour" default="0.3 0.3 0.35 1.0"/>
+
+  <!-- =========================================================================
+       MACRO: mobile_plate
+       Adds the complete plate kinematic chain to the robot.
+       Usage: <xacro:mobile_plate/>
+       ========================================================================= -->
+  <xacro:macro name="mobile_plate">
+
+    <!-- Pre-computed bucket values using xacro properties -->
+    <xacro:property name="bucket_outer_radius" value="$(arg bucket_inner_radius) + $(arg bucket_wall_thickness)"/>
+    <xacro:property name="bucket_outer_radius_rim" value="$(arg bucket_inner_radius_rim) + $(arg bucket_wall_thickness)/2"/>
+    <xacro:property name="bucket_half_height" value="$(arg bucket_height)/2"/>
+    <xacro:property name="bucket_mass_floor" value="$(arg bucket_mass) * 0.3"/>
+    <xacro:property name="bucket_mass_wall" value="$(arg bucket_mass) * 0.175"/>
+    <xacro:property name="bucket_floor_ixx" value="$(arg bucket_mass) * 0.3 * (($(arg bucket_inner_radius) + $(arg bucket_wall_thickness)) * ($(arg bucket_inner_radius) + $(arg bucket_wall_thickness))) / 2"/>
+    <xacro:property name="wall_full_width" value="2 * $(arg bucket_inner_radius_rim) + $(arg bucket_wall_thickness)"/>
+    <xacro:property name="wall_ixx" value="$(arg bucket_mass) * 0.175 * $(arg bucket_height) * $(arg bucket_height) / 12"/>
+    <xacro:property name="wall_iyy" value="$(arg bucket_mass) * 0.175 * (2 * $(arg bucket_inner_radius_rim) + $(arg bucket_wall_thickness)) * (2 * $(arg bucket_inner_radius_rim) + $(arg bucket_wall_thickness)) / 12"/>
+
+    <!-- Plate materials -->
+    <material name="plate_grey">
+      <color rgba="$(arg plate_visual_colour)"/>
+    </material>
+
+    <!-- Bucket material -->
+    <material name="harvest_bucket_green">
+      <color rgba="0.16 0.42 0.22 1"/>
+    </material>
+
+    <!--
+         BASE LINK: plate_base (fixed to world)
+         This is the root of the mobile plate kinematic chain.
+         -->
+    <link name="plate_base">
+      <visual>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+        <material name="plate_grey"/>
+      </visual>
+      <collision>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.001"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+      </inertial>
+    </link>
+
+    <!--
+         JOINT: plate_x (prismatic, X translation)
+         -->
+    <joint name="plate_x" type="prismatic">
+      <parent link="plate_base"/>
+      <child link="plate_x_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="1 0 0"/>
+      <limit lower="$(arg limit_plate_x_lower)" upper="$(arg limit_plate_x_upper)"
+             velocity="$(arg vel_limit_plate_x)" effort="$(arg effort_limit_plate_x)"/>
+      <dynamics damping="$(arg damping_plate_x)" friction="$(arg friction_plate_x)"/>
+    </joint>
+
+    <link name="plate_x_link">
+      <visual>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+        <material name="plate_grey"/>
+      </visual>
+      <collision>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.001"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+      </inertial>
+    </link>
+
+    <!--
+         JOINT: plate_y (prismatic, Y translation)
+         -->
+    <joint name="plate_y" type="prismatic">
+      <parent link="plate_x_link"/>
+      <child link="plate_y_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+      <limit lower="$(arg limit_plate_y_lower)" upper="$(arg limit_plate_y_upper)"
+             velocity="$(arg vel_limit_plate_y)" effort="$(arg effort_limit_plate_y)"/>
+      <dynamics damping="$(arg damping_plate_y)" friction="$(arg friction_plate_y)"/>
+    </joint>
+
+    <link name="plate_y_link">
+      <visual>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+        <material name="plate_grey"/>
+      </visual>
+      <collision>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.001"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+      </inertial>
+    </link>
+
+    <!--
+         JOINT: plate_yaw (revolute, yaw rotation)
+         -->
+    <joint name="plate_yaw" type="revolute">
+      <parent link="plate_y_link"/>
+      <child link="plate_yaw_link"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <axis xyz="0 0 1"/>
+      <limit lower="$(arg limit_plate_yaw_lower)" upper="$(arg limit_plate_yaw_upper)"
+             velocity="$(arg vel_limit_plate_yaw)" effort="$(arg effort_limit_plate_yaw)"/>
+      <dynamics damping="$(arg damping_plate_yaw)" friction="$(arg friction_plate_yaw)"/>
+    </joint>
+
+    <link name="plate_yaw_link">
+      <visual>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+        <material name="plate_grey"/>
+      </visual>
+      <collision>
+        <geometry><box size="0.01 0.01 0.01"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="0.001"/>
+        <inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/>
+      </inertial>
+    </link>
+
+    <!--
+         LINK: plate_top (carries arm + bucket)
+         This is the main plate body with mass and inertia.
+         -->
+    <link name="plate_top">
+      <visual>
+        <origin xyz="0 0 $(arg plate_size_z)/2" rpy="0 0 0"/>
+        <geometry><box size="$(arg plate_size_x) $(arg plate_size_y) $(arg plate_size_z)"/></geometry>
+        <material name="plate_grey"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 $(arg plate_size_z)/2" rpy="0 0 0"/>
+        <geometry><box size="$(arg plate_size_x) $(arg plate_size_y) $(arg plate_size_z)"/></geometry>
+        <surface>
+          <friction>
+            <ode><mu>0.8</mu><mu2>0.8</mu2></ode>
+          </friction>
+          <contact>
+            <ode><kp>400000</kp><kd>200</kd><min_depth>0.0005</min_depth><max_vel>0</max_vel></ode>
+          </contact>
+        </surface>
+      </collision>
+      <inertial>
+        <mass value="$(arg plate_mass)"/>
+        <origin xyz="0 0 $(arg plate_size_z)/2" rpy="0 0 0"/>
+        <inertia ixx="$(arg plate_mass)/12*($(arg plate_size_y)*$(arg plate_size_y) + $(arg plate_size_z)*$(arg plate_size_z))"
+                 ixy="0" ixz="0"
+                 iyy="$(arg plate_mass)/12*($(arg plate_size_x)*$(arg plate_size_x) + $(arg plate_size_z)*$(arg plate_size_z))"
+                 iyz="0"
+                 izz="$(arg plate_mass)/12*($(arg plate_size_x)*$(arg plate_size_x) + $(arg plate_size_y)*$(arg plate_size_y))"/>
+      </inertial>
+    </link>
+
+    <!-- Connect plate_yaw to plate_top (fixed joint) -->
+    <joint name="plate_yaw_to_top" type="fixed">
+      <parent link="plate_yaw_link"/>
+      <child link="plate_top"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+    </joint>
+
+    <!-- Harvest bucket on plate_top -->
+    <link name="bucket_link">
+      <visual name="bucket_floor_visual">
+        <origin xyz="0 0 ${bucket_half_height}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${bucket_outer_radius}" length="$(arg bucket_wall_thickness)"/></geometry>
+        <material name="harvest_bucket_green"><color rgba="0.16 0.42 0.22 1"/></material>
+      </visual>
+      <collision name="bucket_floor_collision">
+        <origin xyz="0 0 ${bucket_half_height}" rpy="0 0 0"/>
+        <geometry><cylinder radius="${bucket_outer_radius}" length="$(arg bucket_wall_thickness)"/></geometry>
+        <surface>
+          <friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction>
+          <contact><ode><kp>400000</kp><kd>200</kd><min_depth>0.0005</min_depth><max_vel>0</max_vel></ode></contact>
+        </surface>
+      </collision>
+      <inertial>
+        <mass value="${bucket_mass_floor}"/>
+        <origin xyz="0 0 ${bucket_half_height}" rpy="0 0 0"/>
+        <inertia ixx="${bucket_floor_ixx}" ixy="0" ixz="0"
+                 iyy="${bucket_floor_ixx}" iyz="0"
+                 izz="${bucket_floor_ixx}"/>
+      </inertial>
+    </link>
+
+    <xacro:macro name="bucket_wall" params="name x y yaw">
+      <link name="${name}">
+        <visual name="${name}_visual">
+          <origin xyz="${x} ${y} ${bucket_half_height}" rpy="0 0 ${yaw}"/>
+          <geometry><box size="${wall_full_width} $(arg bucket_wall_thickness) $(arg bucket_height)"/></geometry>
+          <material name="harvest_bucket_green"/>
+        </visual>
+        <collision name="${name}_collision">
+          <origin xyz="${x} ${y} ${bucket_half_height}" rpy="0 0 ${yaw}"/>
+          <geometry><box size="${wall_full_width} $(arg bucket_wall_thickness) $(arg bucket_height)"/></geometry>
+          <surface>
+            <friction><ode><mu>0.8</mu><mu2>0.8</mu2></ode></friction>
+            <contact><ode><kp>400000</kp><kd>200</kd><min_depth>0.0005</min_depth><max_vel>0</max_vel></ode></contact>
+          </surface>
+        </collision>
+        <inertial>
+          <mass value="${bucket_mass_wall}"/>
+          <origin xyz="${x} ${y} ${bucket_half_height}" rpy="0 0 ${yaw}"/>
+          <inertia ixx="${wall_ixx}" ixy="0" ixz="0"
+                   iyy="${wall_iyy}" iyz="0"
+                   izz="${wall_iyy}"/>
+        </inertial>
+      </link>
+      <joint name="${name}_joint" type="fixed">
+        <parent link="bucket_link"/>
+        <child link="${name}"/>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+      </joint>
+    </xacro:macro>
+
+    <xacro:bucket_wall name="bucket_wall_0" x="0" y="${bucket_outer_radius_rim}" yaw="0"/>
+    <xacro:bucket_wall name="bucket_wall_1" x="-${bucket_outer_radius_rim}" y="0" yaw="${PI/2}"/>
+    <xacro:bucket_wall name="bucket_wall_2" x="0" y="-${bucket_outer_radius_rim}" yaw="0"/>
+    <xacro:bucket_wall name="bucket_wall_3" x="${bucket_outer_radius_rim}" y="0" yaw="${PI/2}"/>
+
+    <gazebo reference="bucket_link">
+      <selfCollide>false</selfCollide>
+      <mu1>0.8</mu1><mu2>0.8</mu2>
+    </gazebo>
+    <xacro:macro name="bucket_wall_gazebo" params="name">
+      <gazebo reference="${name}">
+        <selfCollide>false</selfCollide>
+        <mu1>0.8</mu1><mu2>0.8</mu2>
+      </gazebo>
+    </xacro:macro>
+    <xacro:bucket_wall_gazebo name="bucket_wall_0"/>
+    <xacro:bucket_wall_gazebo name="bucket_wall_1"/>
+    <xacro:bucket_wall_gazebo name="bucket_wall_2"/>
+    <xacro:bucket_wall_gazebo name="bucket_wall_3"/>
+
+  </xacro:macro>
+
+  <!-- =========================================================================
+       MACRO: arm_mount_on_plate
+       Mounts the arm's base_mount on the plate_top at the configured offset.
+       Usage: <xacro:arm_mount_on_plate/>
+       ========================================================================= -->
+  <xacro:macro name="arm_mount_on_plate">
+    <joint name="plate_top_to_arm_base_mount" type="fixed">
+      <parent link="plate_top"/>
+      <child link="base_mount"/>
+      <origin xyz="$(arg arm_mount_xyz)" rpy="$(arg arm_mount_rpy)"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- =========================================================================
+       MACRO: bucket_mount_on_plate
+       Mounts the harvest bucket on the plate_top at the configured offset.
+       Usage: <xacro:bucket_mount_on_plate/>
+       ========================================================================= -->
+  <xacro:macro name="bucket_mount_on_plate">
+    <joint name="plate_top_to_bucket" type="fixed">
+      <parent link="plate_top"/>
+      <child link="bucket_link"/>
+      <origin xyz="$(arg bucket_mount_xyz)" rpy="$(arg bucket_mount_rpy)"/>
+    </joint>
+  </xacro:macro>
+
+</robot>

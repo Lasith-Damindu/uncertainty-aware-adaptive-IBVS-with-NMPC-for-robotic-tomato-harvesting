@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<robot name="potato_arm" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- Minsight tactile gripper entry point. Requires minsight_description in
+       the sourced ROS environment. CLI arguments still apply. -->
+  <xacro:arg name="gripper_type" default="minsight"/>
+  <xacro:include filename="$(find potato_arm_description)/urdf/potato_arm.urdf.xacro"/>
+</robot>
